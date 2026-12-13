@@ -31,9 +31,16 @@ if (Test-Path $targetBots) {
     if ($isLink -and -not $Force) {
         throw "$targetBots is a symbolic link (Workshop install). Re-run with -Force to replace it, or delete the link first."
     }
-    $backup = "$targetBots.backup-" + (Get-Date -Format "yyyyMMdd-HHmmss")
-    Move-Item -LiteralPath $targetBots -Destination $backup
-    Write-Host "Existing bots folder moved to $backup"
+    $isOwnDeploy = Test-Path (Join-Path $targetBots "FunLib\perf.lua")
+    if ($isOwnDeploy -and -not $isLink) {
+        # Previous Extreme Lite deploy: the repository is the source of truth.
+        Remove-Item -LiteralPath $targetBots -Recurse -Force
+        Write-Host "Removed previous Extreme Lite deploy at $targetBots"
+    } else {
+        $backup = "$targetBots.backup-" + (Get-Date -Format "yyyyMMdd-HHmmss")
+        Move-Item -LiteralPath $targetBots -Destination $backup
+        Write-Host "Existing bots folder moved to $backup"
+    }
 }
 
 Write-Host "Copying bot scripts to $targetBots ..."
