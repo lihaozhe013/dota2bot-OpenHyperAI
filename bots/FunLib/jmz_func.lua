@@ -3001,11 +3001,19 @@ end
 
 function J.IsValidTarget(nTarget)
 	-- NOTE: return J.Utils.IsValidUnit(nTarget) -- ideally it should be IsValidUnit, but a lot of legacy usage causing some problems.
-	return J.Utils.IsValidHero(nTarget)
+	return J.IsValidHero(nTarget)
 end
 
+-- Extreme Lite: inlined copy of Utils.IsValidUnit + IsHero. This is one of the
+-- hottest helpers in the code base (it runs for every unit of every scan), so it
+-- no longer pays two extra cross-module Lua calls per invocation.
 function J.IsValidHero( nTarget )
-	return J.Utils.IsValidHero(nTarget)
+	return nTarget ~= nil
+			and not nTarget:IsNull()
+			and nTarget:CanBeSeen()
+			and nTarget:IsAlive()
+			and not nTarget:IsInvulnerable()
+			and nTarget:IsHero()
 end
 
 function J.IsValidBuilding( nTarget )
