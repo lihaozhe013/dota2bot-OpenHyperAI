@@ -229,6 +229,13 @@ function Perf.Run(label, fn)
 	return Compute(label, fn)
 end
 
+-- Counts a callback invocation without measuring it. Used to compare how often
+-- the engine calls a callback against how often the throttle lets it through.
+function Perf.Count(label)
+	if not Perf.Profile then return end
+	StatAdd(label, nil)
+end
+
 --============================================================================
 -- Wrappers
 --============================================================================

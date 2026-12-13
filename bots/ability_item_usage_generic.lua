@@ -8406,6 +8406,7 @@ end
 function ItemUsageThink()
 	if RefreshBotHandle() then return end
 	if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return end
+	if Perf.Profile then Perf.Count('item_calls') end
 	if not ItemUsageReady() then return end
 	if not J.IsNoItemIllution(bot) then
 		if Perf.Profile then Perf.Run('item_usage', ItemUsageComplement) else ItemUsageComplement() end
@@ -8415,6 +8416,7 @@ end
 function AbilityUsageThink()
 	if RefreshBotHandle() then return end
 	if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return end
+	if Perf.Profile then Perf.Count('ability_calls') end
 	if not AbilityUsageReady() then return end
 	if BotBuild ~= nil and not J.IsNoAbilityIllution(bot) then
 		if Perf.Profile then Perf.Run('hero_skills', BotBuild.SkillsComplement) else BotBuild.SkillsComplement() end
