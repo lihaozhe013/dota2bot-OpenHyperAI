@@ -4666,7 +4666,10 @@ function J.WeAreStronger(bot, nRadius)
 	local enemyPower = 0
 	local botHealthRegen =  bot:GetHealthRegen() * 2.0
 
-	for _, unit in pairs(GetUnitList(UNIT_LIST_ALL)) do
+	-- Extreme Lite: only hero entities are relevant below (filtered with
+	-- J.IsValidHero anyway). Scanning UNIT_LIST_ALL touched every creep, ward and
+	-- summon on the map, which grows into the hundreds in a 40 minute game.
+	for _, unit in pairs(GetUnitList(UNIT_LIST_ALL_HEROES)) do
 		if J.IsValidHero(unit)
 		and GetUnitToUnitDistance(bot, unit) <= nRadius
 		and J.GetHP(unit) > 0.1
