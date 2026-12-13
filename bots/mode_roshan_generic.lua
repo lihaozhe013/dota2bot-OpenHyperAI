@@ -20,11 +20,15 @@ local initDPSFlag = false
 
 local Roshan
 
-function GetDesire()
+local Perf = require( GetScriptDirectory()..'/FunLib/perf' )
+
+local function GetDesireRaw()
 	local res = GetDesireHelper()
 	if res > 0.6 then J.ModeAnnounce(bot, 'say_roshan', 30) end
 	return res
 end
+
+GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval)
 function GetDesireHelper()
 	if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return BOT_MODE_DESIRE_NONE end
     if Roshan == nil then

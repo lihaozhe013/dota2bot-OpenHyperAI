@@ -117,7 +117,9 @@ end
 
 -- === existing functions, now reusing context ===
 
-function GetDesire()
+local Perf = require( GetScriptDirectory()..'/FunLib/perf' )
+
+local function GetDesireRaw()
     -- local cacheKey = 'GetRetreatDesire'..tostring(bot:GetPlayerID())
     -- local cachedVar = J.Utils.GetCachedVars(cacheKey, 0.35 * (1 + Customize.ThinkLess))
     -- if DotaTime() > 30 and cachedVar ~= nil then return cachedVar end
@@ -125,6 +127,8 @@ function GetDesire()
     -- J.Utils.SetCachedVars(cacheKey, res)
     return res
 end
+
+GetDesire = Perf.Desire(GetDesireRaw, 0.20)
 
 function GetDesireHelper()
     botActiveMode = bot:GetActiveMode()

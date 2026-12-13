@@ -13,7 +13,9 @@ local ClosestOutpostDist = 10000
 local IsEnemyTier2Down = false
 local hAbilityCapture = bot:GetAbilityByName('ability_capture')
 
-function GetDesire()
+local Perf = require( GetScriptDirectory()..'/FunLib/perf' )
+
+local function GetDesireRaw()
 	-- local cacheKey = 'GetOutpostDesire'..tostring(bot:GetPlayerID())
 	-- local cachedVar = J.Utils.GetCachedVars(cacheKey, 0.5 * (1 + Customize.ThinkLess))
 	-- if DotaTime() > 30 and cachedVar ~= nil then return cachedVar end
@@ -21,6 +23,8 @@ function GetDesire()
 	-- J.Utils.SetCachedVars(cacheKey, res)
 	return res
 end
+
+GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval)
 function GetDesireHelper()
 	if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return BOT_MODE_DESIRE_NONE end
 

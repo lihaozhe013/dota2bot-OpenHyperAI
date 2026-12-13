@@ -7,5 +7,10 @@ if bot:IsInvulnerable() or not bot:IsHero() or not string.find(botName, "hero") 
 	return
 end
 
-function GetDesire() return Defend.GetDefendDesire(bot, LANE_BOT) end
-function Think() Defend.DefendThink(bot, LANE_BOT) end
+local Perf = require( GetScriptDirectory()..'/FunLib/perf' )
+
+local function GetDesireRaw() return Defend.GetDefendDesire(bot, LANE_BOT) end
+local function ThinkRaw() Defend.DefendThink(bot, LANE_BOT) end
+
+GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval)
+Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)

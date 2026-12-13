@@ -20,7 +20,9 @@ local nCoreCountInLoc = 0
 local nSuppCountInLoc = 0
 local bHumanInTeam = false
 
-function GetDesire()
+local Perf = require( GetScriptDirectory()..'/FunLib/perf' )
+
+local function GetDesireRaw()
 	-- local cacheKey = 'GetSideShopDesire'..tostring(bot:GetPlayerID())
 	-- local cachedVar = J.Utils.GetCachedVars(cacheKey, 0.6 * (1 + Customize.ThinkLess))
 	-- if DotaTime() > 30 and cachedVar ~= nil then return cachedVar end
@@ -28,6 +30,8 @@ function GetDesire()
 	-- J.Utils.SetCachedVars(cacheKey, res)
 	return res
 end
+
+GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval)
 function GetDesireHelper()
 	-- 如果在打高地 就别撤退去干别的
 	if J.Utils.IsTeamPushingSecondTierOrHighGround(bot) then

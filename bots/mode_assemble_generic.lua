@@ -12,7 +12,9 @@ local MAX_RESPOND_DIST = 3200  -- only respond if within this distance
 local assembleLoc = nil
 local assembleExpireTime = 0
 
-function GetDesire()
+local Perf = require( GetScriptDirectory()..'/FunLib/perf' )
+
+local function GetDesireRaw()
 	if not bot:IsAlive() then return BOT_MODE_DESIRE_NONE end
 
 	-- Check for recent human normal pings (not danger pings)
@@ -45,6 +47,8 @@ function GetDesire()
 	assembleLoc = nil
 	return BOT_MODE_DESIRE_NONE
 end
+
+GetDesire = Perf.Desire(GetDesireRaw, Perf.DesireInterval)
 
 function OnEnd()
 	assembleLoc = nil

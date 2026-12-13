@@ -54,7 +54,9 @@ local runMode = false;
 
 if bot.farmLocation == nil then bot.farmLocation = bot:GetLocation() end
 
-function GetDesire()
+local Perf = require( GetScriptDirectory()..'/FunLib/perf' )
+
+local function GetDesireRaw()
 	-- local cacheKey = 'GetFarmDesire'..tostring(bot:GetPlayerID())
 	-- local cachedVar = J.Utils.GetCachedVars(cacheKey, 0.4)
 	-- if DotaTime() > 30 and cachedVar ~= nil then return cachedVar end
@@ -62,6 +64,8 @@ function GetDesire()
 	-- J.Utils.SetCachedVars(cacheKey, res)
 	return res
 end
+
+GetDesire = Perf.Desire(GetDesireRaw, 0.35)
 
 function GetDesireHelper()
 	-- Utils.PrintPings(0.15)

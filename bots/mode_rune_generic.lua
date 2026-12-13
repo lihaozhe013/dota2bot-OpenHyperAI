@@ -56,7 +56,9 @@ local nShrineOfWisdomTeam = TEAM_RADIANT
 --------------------------------------------------------------------
 -- GetDesire  (reference structure, with local additions)
 --------------------------------------------------------------------
-function GetDesire()
+local Perf = require( GetScriptDirectory()..'/FunLib/perf' )
+
+local function GetDesireRaw()
 	X.InitRune()
 
 	if (DotaTime() > 2 * 60 and DotaTime() < 6 * 60 and GetUnitToLocationDistance(bot, GetRuneSpawnLocation(RUNE_POWERUP_2)) < 80) then
@@ -226,6 +228,8 @@ function GetDesire()
 
 	return BOT_MODE_DESIRE_NONE
 end
+
+GetDesire = Perf.Desire(GetDesireRaw, 0.40)
 
 --------------------------------------------------------------------
 -- OnStart / OnEnd

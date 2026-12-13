@@ -48,7 +48,9 @@ local laneAndT1s = {
 	{LANE_BOT, TOWER_BOT_1}
 }
 
-function GetDesire()
+local Perf = require( GetScriptDirectory()..'/FunLib/perf' )
+
+local function GetDesireRaw()
 	-- local cacheKey = 'GetRoamDesire'..tostring(bot:GetPlayerID())
 	-- local cachedVar = J.Utils.GetCachedVars(cacheKey, 0.5 * (1 + Customize.ThinkLess))
 	-- if DotaTime() > 30 and cachedVar ~= nil then return cachedVar end
@@ -56,6 +58,8 @@ function GetDesire()
 	-- J.Utils.SetCachedVars(cacheKey, res)
 	return res
 end
+
+GetDesire = Perf.Desire(GetDesireRaw, Perf.DesireInterval)
 function GetDesireHelper()
 	botName = bot:GetUnitName()
 	if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return BOT_MODE_DESIRE_NONE end

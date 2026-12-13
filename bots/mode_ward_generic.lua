@@ -19,7 +19,9 @@ local SentryWard = nil
 local hTargetSpot = nil
 local fLastWardPlantTime = -math.huge
 
-function GetDesire()
+local Perf = require( GetScriptDirectory()..'/FunLib/perf' )
+
+local function GetDesireRaw()
 	if J.GetPosition(bot) <= 3 then return false end
 	-- local cacheKey = 'GetWardDesire'..tostring(bot:GetPlayerID())
 	-- local cachedVar = J.Utils.GetCachedVars(cacheKey, 0.6 * (1 + Customize.ThinkLess))
@@ -28,6 +30,8 @@ function GetDesire()
 	-- J.Utils.SetCachedVars(cacheKey, res)
 	return RemapValClamped(J.GetHP(bot) * res, 0, 1, BOT_MODE_DESIRE_NONE, res)
 end
+
+GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval)
 function GetDesireHelper()
     if not X.IsSuitableToWard() then
         return BOT_MODE_DESIRE_NONE

@@ -29,7 +29,9 @@ local isChangePosMessageDone     = false
 
 if Utils.BuggyHeroesDueToValveTooLazy[botName] then local_mode_laning_generic = dofile( GetScriptDirectory().."/FunLib/override_generic/mode_laning_generic" ) end
 
-function GetDesire()
+local Perf = require( GetScriptDirectory()..'/FunLib/perf' )
+
+local function GetDesireRaw()
 	PickOneAnnouncer()
 	AnnounceMessages()
 
@@ -120,6 +122,8 @@ function GetDesire()
 	J.Utils.GameStates.passiveLaningTime = true
 	return 0.01
 end
+
+GetDesire = Perf.Desire(GetDesireRaw, 0.25)
 
 function GetFurthestEnemyAttackRange(enemyList)
 	local attackRange = 0

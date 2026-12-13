@@ -3,6 +3,7 @@ local botName = bot:GetUnitName()
 if bot == nil or bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return end
 
 local Utils = require( GetScriptDirectory()..'/FunLib/utils')
+local Perf = require( GetScriptDirectory()..'/FunLib/perf' )
 
 local local_mode_attack_generic
 if bot:IsInvulnerable() or not bot:IsHero() or not string.find(botName, "hero") or bot:IsIllusion() then
@@ -14,8 +15,10 @@ if Utils.BuggyHeroesDueToValveTooLazy[botName] then
 end
 
 if local_mode_attack_generic ~= nil then
-	function GetDesire() return local_mode_attack_generic.GetDesire() end
-	function Think() return local_mode_attack_generic.Think() end
+	local function GetDesireRaw() return local_mode_attack_generic.GetDesire() end
+	local function ThinkRaw() return local_mode_attack_generic.Think() end
+	GetDesire = Perf.Desire(GetDesireRaw, Perf.DesireInterval)
+	Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)
 	function OnStart() return local_mode_attack_generic.OnStart() end
 	function OnEnd() return local_mode_attack_generic.OnEnd() end
 end
