@@ -15,14 +15,30 @@ local Localization = require( GetScriptDirectory()..'/FunLib/localization' )
 local Customize = require(GetScriptDirectory()..'/Customize/general')
 Customize.ThinkLess = Customize.Enable and Customize.ThinkLess or 1
 
--- Extreme Lite: never recompute ability/item usage more often than this, no
--- matter how low the configured ThinkLess value is. Each recompute walks the
--- whole inventory (and the hero's ability set) with native queries.
-local function GetThinkInterval()
-	local nInterval = bot.frameProcessTime * (1 + Customize.ThinkLess)
-	local nFloor = Perf.AbilityUsageInterval * Perf.IntervalScale
-	if nInterval < nFloor then nInterval = nFloor end
-	return nInterval
+-- Extreme Lite: ability/item usage is driven by closure gates instead of
+-- per-bot timestamp fields. The old field based throttle could be bypassed
+-- (observed in game: 6-8 recomputations per second instead of 1.7), and the
+-- closure cannot be reset by anything else.
+local AbilityUsageReady = Perf.Gate(Perf.AbilityUsageInterval)
+local ItemUsageReady    = Perf.Gate(Perf.AbilityUsageInterval)
+local BuybackReady      = Perf.Gate(2.0)
+local CourierReady      = Perf.Gate(Perf.CourierInterval)
+local LevelUpReady      = Perf.Gate(Perf.LevelUpInterval)
+
+-- One diagnostic line per game so the console shows the effective interval and
+-- how often this file is loaded per bot (duplicate lines with the same id mean
+-- several Lua VMs run this script for the same bot).
+do
+	local sClock = 'no'
+	if type(os) == 'table' and type(os.clock) == 'function' then sClock = 'yes' end
+	local nId = -1
+	pcall(function() nId = bot:GetPlayerID() end)
+	print(string.format('[Perf] bot%d ability/item interval=%.2fs frameProcessTime=%s clock=%s debug=%s',
+		nId,
+		Perf.AbilityUsageInterval * Perf.IntervalScale,
+		tostring(bot.frameProcessTime),
+		sClock,
+		tostring(debug)))
 end
 if GAMEMODE_TURBO == nil then GAMEMODE_TURBO = 23 end
 if GAMEMODE_ARDM == nil then GAMEMODE_ARDM = 20 end
@@ -6147,6 +6163,9 @@ end
 X.ConsiderItemDesire["item_metamorphic_mandible"] = function( hItem )
 
 	local nDuration = hItem:GetSpecialValueInt('duration')
+	-- Fix: this handler iterated an undefined global and raised "bad argument #1
+	-- to 'pairs' (table expected, got nil)" on every evaluation.
+	local nEnemyHeroes = J.GetNearbyHeroes(bot, 1200, true, BOT_MODE_NONE)
 
 	if J.IsGoingOnSomeone(bot) then
 		if bot:WasRecentlyDamagedByAnyHero(2.0) then
@@ -8387,9 +8406,7 @@ end
 function ItemUsageThink()
 	if RefreshBotHandle() then return end
 	if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return end
-	if bot.lastItemFrameProcessTime == nil then bot.lastItemFrameProcessTime = DotaTime() end
-	if DotaTime() > 30 and (DotaTime() - bot.lastItemFrameProcessTime < GetThinkInterval()) then return end
-	bot.lastItemFrameProcessTime = DotaTime()
+	if not ItemUsageReady() then return end
 	if not J.IsNoItemIllution(bot) then
 		if Perf.Profile then Perf.Run('item_usage', ItemUsageComplement) else ItemUsageComplement() end
 	end
@@ -8398,9 +8415,7 @@ end
 function AbilityUsageThink()
 	if RefreshBotHandle() then return end
 	if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return end
-	if bot.lastAbilityFrameProcessTime == nil then bot.lastAbilityFrameProcessTime = DotaTime() end
-	if DotaTime() > 30 and (DotaTime() - bot.lastAbilityFrameProcessTime < GetThinkInterval()) and bot.isBear == nil then return end
-	bot.lastAbilityFrameProcessTime = DotaTime()
+	if not AbilityUsageReady() then return end
 	if BotBuild ~= nil and not J.IsNoAbilityIllution(bot) then
 		if Perf.Profile then Perf.Run('hero_skills', BotBuild.SkillsComplement) else BotBuild.SkillsComplement() end
 	end
@@ -8408,26 +8423,20 @@ end
 
 function BuybackUsageThink()
 	if RefreshBotHandle() then return end
-	if bot.lastBuybackFrameProcessTime == nil then bot.lastBuybackFrameProcessTime = DotaTime() end
-	if DotaTime() > 30 and (DotaTime() - bot.lastBuybackFrameProcessTime < 2) then return end
-	bot.lastBuybackFrameProcessTime = DotaTime()
+	if not BuybackReady() then return end
 	if not bot:IsIllusion() then BuybackUsageComplement() end
 	if not bot:IsIllusion() then UseGlyph() end
 end
 
 function CourierUsageThink()
 	if RefreshBotHandle() then return end
-	if bot.lastCourierFrameProcessTime == nil then bot.lastCourierFrameProcessTime = DotaTime() end
-	if DotaTime() > 30 and (DotaTime() - bot.lastCourierFrameProcessTime < Perf.CourierInterval) then return end
-	bot.lastCourierFrameProcessTime = DotaTime()
+	if not CourierReady() then return end
 	if not bot:IsIllusion() then CourierUsageComplement() end
 end
 
 function AbilityLevelUpThink()
 	if RefreshBotHandle() then return end
-	if bot.lastLevelUpFrameProcessTime == nil then bot.lastLevelUpFrameProcessTime = DotaTime() end
-	if DotaTime() > 30 and (DotaTime() - bot.lastLevelUpFrameProcessTime < Perf.LevelUpInterval) then return end
-	bot.lastLevelUpFrameProcessTime = DotaTime()
+	if not LevelUpReady() then return end
 	if not bot:IsIllusion() then AbilityLevelUpComplement() end
 end
 

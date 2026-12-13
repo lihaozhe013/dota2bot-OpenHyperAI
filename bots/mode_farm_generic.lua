@@ -595,7 +595,11 @@ local function ThinkRaw()
 			if nearest then
 				local newDist = GetUnitToLocationDistance(bot, nearest.cattr.location)
 				-- switch if we save >800 units or ETA improves a lot and danger isn’t worse
-				if newDist + 200 < oldDist and not J.Site.IsCampDangerous(bot, nearest) then
+				-- Extreme Lite fix: aba_site never exports IsCampDangerous, so the
+				-- original call raised "attempt to call a nil value" on every camp
+				-- re-evaluation and aborted the whole farm think.
+				local bCampDangerous = J.Site.IsCampDangerous and J.Site.IsCampDangerous(bot, nearest)
+				if newDist + 200 < oldDist and not bCampDangerous then
 					preferedCamp = nearest
 				end
 			end

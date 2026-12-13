@@ -448,6 +448,7 @@ end
 
 
 function J.GetRetreatingAlliesNearLoc( vLoc, nRadius )
+	if vLoc == nil then return {} end
 	-- local cacheKey = 'GetRetreatingAlliesNearLoc'..tostring(nRadius) ..tostring(J.ToNearest500(vLoc.x))..tostring(J.ToNearest500(vLoc.y))
 	-- local cache = J.Utils.GetCachedVars(cacheKey, 0.5)
 	-- if cache ~= nil then return cache end
@@ -472,6 +473,7 @@ function J.GetRetreatingAlliesNearLoc( vLoc, nRadius )
 end
 
 function J.GetAlliesNearLoc( vLoc, nRadius )
+	if vLoc == nil then return {} end
 	local allies = {}
 	-- local cacheKey = 'GetAlliesNearLoc'..tostring(nRadius) ..tostring(J.ToNearest500(vLoc.x))..'-'..tostring(J.ToNearest500(vLoc.y))
 	-- local cache = J.Utils.GetCachedVars(cacheKey, 0.5)
@@ -495,6 +497,7 @@ function J.GetAlliesNearLoc( vLoc, nRadius )
 end
 
 function J.GetEnemiesNearLoc(vLoc, nRadius)
+	if vLoc == nil then return {} end
 	-- local cacheKey = 'GetEnemiesNearLoc'..tostring(nRadius) ..tostring(J.ToNearest500(vLoc.x))..'-'..tostring(J.ToNearest500(vLoc.y))
 	-- local cache = J.Utils.GetCachedVars(cacheKey, 0.5)
 	-- if cache ~= nil then return cache end
@@ -518,6 +521,7 @@ function J.GetEnemiesNearLoc(vLoc, nRadius)
 end
 
 function J.GetAnyEnemiesNearLoc(vLoc, nRadius)
+	if vLoc == nil then return {} end
 	-- local cacheKey = 'GetAnyEnemiesNearLoc'..tostring(nRadius) ..tostring(J.ToNearest500(vLoc.x))..'-'..tostring(J.ToNearest500(vLoc.y))
 	-- local cache = J.Utils.GetCachedVars(cacheKey, 0.5)
 	-- if cache ~= nil then return cache end
@@ -538,6 +542,7 @@ function J.GetAnyEnemiesNearLoc(vLoc, nRadius)
 end
 
 function J.GetIllusionsNearLoc(vLoc, nRadius)
+	if vLoc == nil then return {} end
 	-- local cacheKey = 'GetIllusionsNearLoc'..tostring(nRadius) ..tostring(J.ToNearest500(vLoc.x))..'-'..tostring(J.ToNearest500(vLoc.y))
 	-- local cache = J.Utils.GetCachedVars(cacheKey, 0.5)
 	-- if cache ~= nil then return cache end

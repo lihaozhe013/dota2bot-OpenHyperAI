@@ -151,10 +151,13 @@ end
 
 local originalGetLocation = CDOTA_Bot_Script.GetLocation
 function CDOTA_Bot_Script:GetLocation()
-    if self == nil or (not self:IsBuilding() and not self:CanBeSeen()) then
+	-- Extreme Lite fix: the old guard returned nil for units that could not be
+	-- seen (for example the bot itself while smoked or invisible). Callers pass
+	-- that nil into distance helpers, which raised
+	-- "GetUnitToLocationDistance: expected vectorws but got void" and aborted the
+	-- calling think. Only a destroyed handle is guarded now.
+    if self == nil or self:IsNull() then
 		return nil
-		-- print("GetLocation has been called on unit can't be seen")
-		-- print("Stack Trace:", debug.traceback())
 	end
     return originalGetLocation(self)
 end
