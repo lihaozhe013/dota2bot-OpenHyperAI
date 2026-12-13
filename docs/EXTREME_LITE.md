@@ -54,6 +54,8 @@ collector spikes.
 | `Perf.DisableWardMode` | `true` | Supports never place wards, ward spot database is never loaded |
 | `Perf.DisableOutpostMode` | `true` | Outpost capture is skipped |
 | `Perf.StaggerPhase` | `true` | Spread each bot's schedule over the interval |
+| `Perf.IntervalScale` | `1` | Multiplies every interval (3-5 = diagnostic preset) |
+| `Perf.Profile` | `true` | Print a `[Perf]` cost report every 30 s |
 
 Raising an interval makes bots dumber and slower but cheaper. Lowering it moves
 back toward vanilla behaviour.
@@ -133,6 +135,7 @@ Order of impact if you still drop frames:
    of the local host cost and cannot be reduced from Lua.
 
 The complete list of behavioural changes is in
-[SIMPLIFICATIONS.md](SIMPLIFICATIONS.md).
+[SIMPLIFICATIONS.md](SIMPLIFICATIONS.md). To find out whether the scripts are the
+bottleneck at all, follow [PERF_MEASURE.md](PERF_MEASURE.md).
 
 If bots feel too passive, move the intervals back down in small steps.

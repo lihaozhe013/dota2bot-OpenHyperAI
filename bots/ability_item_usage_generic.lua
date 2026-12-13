@@ -20,7 +20,8 @@ Customize.ThinkLess = Customize.Enable and Customize.ThinkLess or 1
 -- whole inventory (and the hero's ability set) with native queries.
 local function GetThinkInterval()
 	local nInterval = bot.frameProcessTime * (1 + Customize.ThinkLess)
-	if nInterval < Perf.AbilityUsageInterval then nInterval = Perf.AbilityUsageInterval end
+	local nFloor = Perf.AbilityUsageInterval * Perf.IntervalScale
+	if nInterval < nFloor then nInterval = nFloor end
 	return nInterval
 end
 if GAMEMODE_TURBO == nil then GAMEMODE_TURBO = 23 end
@@ -8389,7 +8390,9 @@ function ItemUsageThink()
 	if bot.lastItemFrameProcessTime == nil then bot.lastItemFrameProcessTime = DotaTime() end
 	if DotaTime() > 30 and (DotaTime() - bot.lastItemFrameProcessTime < GetThinkInterval()) then return end
 	bot.lastItemFrameProcessTime = DotaTime()
-	if not J.IsNoItemIllution(bot) then ItemUsageComplement() end
+	if not J.IsNoItemIllution(bot) then
+		if Perf.Profile then Perf.Run('item_usage', ItemUsageComplement) else ItemUsageComplement() end
+	end
 end
 
 function AbilityUsageThink()
@@ -8398,7 +8401,9 @@ function AbilityUsageThink()
 	if bot.lastAbilityFrameProcessTime == nil then bot.lastAbilityFrameProcessTime = DotaTime() end
 	if DotaTime() > 30 and (DotaTime() - bot.lastAbilityFrameProcessTime < GetThinkInterval()) and bot.isBear == nil then return end
 	bot.lastAbilityFrameProcessTime = DotaTime()
-	if BotBuild ~= nil and not J.IsNoAbilityIllution(bot) then BotBuild.SkillsComplement() end
+	if BotBuild ~= nil and not J.IsNoAbilityIllution(bot) then
+		if Perf.Profile then Perf.Run('hero_skills', BotBuild.SkillsComplement) else BotBuild.SkillsComplement() end
+	end
 end
 
 function BuybackUsageThink()

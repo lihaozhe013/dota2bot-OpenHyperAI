@@ -72,7 +72,14 @@ end
 -- Override the print function
 local orig_print = print
 function print(...)
-    if not Utils.DebugMode then return end
+    if not Utils.DebugMode then
+        -- Diagnostics from FunLib/perf.lua must reach the console even when the
+        -- general debug output is disabled.
+        local sFirst = ...
+        if type(sFirst) ~= 'string' or string.sub(sFirst, 1, 6) ~= '[Perf]' then
+            return
+        end
+    end
 
     local args = {...}
     for i, v in ipairs(args) do

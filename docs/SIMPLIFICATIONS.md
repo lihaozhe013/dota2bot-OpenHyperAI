@@ -67,6 +67,7 @@ disable.
 | `Perf.CourierInterval` | 2.00 s | 0.50 s | `CourierUsageThink` |
 | `Perf.LevelUpInterval` | 2.00 s | 1.00 s | `AbilityLevelUpThink` |
 | `Perf.MinionThinkInterval` | 2.50 s | 0.30 s | only used if minion AI is enabled |
+| `Perf.IntervalScale` | 1 | - | multiplies every interval above; 3-5 is the diagnostic preset used in [PERF_MEASURE.md](PERF_MEASURE.md) |
 
 ### 3.3 Hard-cut switches
 
@@ -222,3 +223,11 @@ If bots feel too passive, move the same knobs back down in small steps.
 - Syntax: every file must pass `luac5.1 -p` (Lua 5.1, not 5.2+).
 - In game: start a Custom Lobby with **Local Host**, confirm bot names end with
   `.OHA`, and check the console (launch option `-console`) for Lua errors.
+
+### Diagnostics
+
+`bots/FunLib/perf.lua` contains an opt-in profiler (`Perf.Profile`) that prints a
+`[Perf]` block per bot every 30 s with per-callback CPU time and exact call
+counts. [PERF_MEASURE.md](PERF_MEASURE.md) documents how to use it together with
+`net_graph` and a stock-bot control test to decide whether the remaining frame
+time is caused by these scripts at all.

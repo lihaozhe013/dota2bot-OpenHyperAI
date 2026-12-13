@@ -74,6 +74,25 @@ Perf.DisableOutpostMode = true
 -- Spread callback schedules across the interval instead of aligning them.
 Perf.StaggerPhase = true
 
+-- Multiplies every interval above. 1 = the values written here. Use 3-5 as a
+-- quick diagnostic preset ("is the Lua work the bottleneck at all?") or for a
+-- permanently calmer lobby.
+Perf.IntervalScale = 1
+
+--============================================================================
+-- Diagnostics (see docs/PERF_MEASURE.md)
+--============================================================================
+
+-- Collect per-callback cost and print a "[Perf]" line to the console every
+-- Perf.ProfileReportEvery seconds of game time. Leave it off for normal play.
+--
+-- Note on the timing: Dota 2 exposes no high resolution wall clock to bot Lua,
+-- so os.clock() (process CPU time) is used. The client and the server share one
+-- process, so a measurement window also collects CPU burned by other threads.
+-- Treat the reported total as an UPPER BOUND; the call counts are exact.
+Perf.Profile = true
+Perf.ProfileReportEvery = 30
+
 --============================================================================
 -- Internal helpers
 --============================================================================
@@ -101,6 +120,119 @@ local function GetPhaseOffset(step)
 	return GetPhase() * step
 end
 
+--============================================================================
+-- Profiler implementation
+--============================================================================
+
+local bHasClock = (type(os) == 'table' and type(os.clock) == 'function')
+local tStat = {}
+local fStatTotal = 0
+local fWindowStart = nil
+local fProcessCpuStart = 0
+local tLabelCache = {}
+
+-- Stable label per wrapped function: file name plus the line the raw function
+-- is defined on. Computed once per callback at first use.
+local function LabelOf(fn)
+	local label = tLabelCache[fn]
+	if label ~= nil then return label end
+	label = 'callback'
+	if type(debug) == 'table' and type(debug.getinfo) == 'function' then
+		local ok, info = pcall(debug.getinfo, fn, 'S')
+		if ok and type(info) == 'table' then
+			local sSrc = info.short_src or '?'
+			local sName = string.match(sSrc, '([%w_%-]+)%.lua$') or sSrc
+			label = sName .. ':' .. tostring(info.linedefined or 0)
+		end
+	end
+	tLabelCache[fn] = label
+	return label
+end
+
+local function StatAdd(label, dt)
+	local st = tStat[label]
+	if st == nil then
+		st = { n = 0, t = 0 }
+		tStat[label] = st
+	end
+	st.n = st.n + 1
+	if dt ~= nil then
+		st.t = st.t + dt
+		fStatTotal = fStatTotal + dt
+	end
+end
+
+local function Report()
+	if not Perf.Profile then return end
+	local now = DotaTime()
+	if fWindowStart == nil then
+		fWindowStart = now
+		fProcessCpuStart = bHasClock and os.clock() or 0
+		return
+	end
+	local fWindow = now - fWindowStart
+	if fWindow < Perf.ProfileReportEvery then return end
+
+	local nBot = 0
+	local okBot, hBot = pcall(GetBot)
+	if okBot and hBot ~= nil then
+		local okId, nId = pcall(function() return hBot:GetPlayerID() end)
+		if okId and type(nId) == 'number' then nBot = nId end
+	end
+
+	local fProcCpu = 0
+	if bHasClock then
+		fProcCpu = os.clock() - fProcessCpuStart
+	end
+
+	local tKeys = {}
+	for k in pairs(tStat) do tKeys[#tKeys + 1] = k end
+	table.sort(tKeys, function(a, b) return tStat[a].t > tStat[b].t end)
+
+	local nCalls = 0
+	for i = 1, #tKeys do nCalls = nCalls + tStat[tKeys[i]].n end
+
+	print(string.format('[Perf] bot%d t=%.0fs window=%.1fs lua=%.0fms calls=%d procCpu=%.1fs',
+		nBot, now, fWindow, fStatTotal * 1000, nCalls, fProcCpu))
+
+	for i = 1, #tKeys do
+		if i > 8 then break end
+		local st = tStat[tKeys[i]]
+		print(string.format('[Perf]   %-32s %7.1fms n=%-6d %.0fus/call',
+			tKeys[i], st.t * 1000, st.n, (st.n > 0) and (st.t * 1000000 / st.n) or 0))
+	end
+
+	for i = 1, #tKeys do
+		tStat[tKeys[i]].n = 0
+		tStat[tKeys[i]].t = 0
+	end
+	fStatTotal = 0
+	fWindowStart = now
+	fProcessCpuStart = bHasClock and os.clock() or 0
+end
+
+-- Computes fn() under the profiler, or plainly when profiling is off.
+local function Compute(label, fn)
+	if not Perf.Profile then
+		return fn()
+	end
+	local t0 = bHasClock and os.clock() or nil
+	local value = fn()
+	StatAdd(label, (t0 ~= nil) and (os.clock() - t0) or nil)
+	Report()
+	return value
+end
+
+-- Public sampling helper for callbacks that are not wrapped by this module.
+-- fn is called with no arguments; the first return value is forwarded.
+function Perf.Run(label, fn)
+	return Compute(label, fn)
+end
+
+--============================================================================
+-- Wrappers
+--============================================================================
+
 --[[
     Wraps a desire function into a time-throttled one.
 
@@ -108,17 +240,23 @@ end
     GetDesire = Perf.Desire(GetDesireRaw)
 ]]
 function Perf.Desire(fn, interval)
-	local step = interval or Perf.DesireInterval
+	local step = (interval or Perf.DesireInterval) * Perf.IntervalScale
 	local phase = GetPhaseOffset(step)
 	local nextTime = nil
 	local lastValue = nil
+	local label = nil
 
 	return function()
 		local now = DotaTime()
 		if nextTime ~= nil and now < nextTime then
 			return lastValue
 		end
-		lastValue = fn()
+		if Perf.Profile then
+			if label == nil then label = LabelOf(fn) end
+			lastValue = Compute(label, fn)
+		else
+			lastValue = fn()
+		end
 		-- First evaluation shortens the interval by the bot phase, which shifts
 		-- this bot's whole schedule away from the other bots.
 		nextTime = now + step - phase
@@ -131,16 +269,22 @@ end
     Wraps a Think function into a time-throttled one.
 ]]
 function Perf.Think(fn, interval)
-	local step = interval or Perf.ThinkInterval
+	local step = (interval or Perf.ThinkInterval) * Perf.IntervalScale
 	local phase = GetPhaseOffset(step)
 	local nextTime = nil
+	local label = nil
 
 	return function()
 		local now = DotaTime()
 		if nextTime ~= nil and now < nextTime then
 			return
 		end
-		fn()
+		if Perf.Profile then
+			if label == nil then label = LabelOf(fn) end
+			Compute(label, fn)
+		else
+			fn()
+		end
 		nextTime = now + step - phase
 		phase = 0
 	end
@@ -157,7 +301,7 @@ end
     end
 ]]
 function Perf.Gate(interval)
-	local step = interval
+	local step = interval * Perf.IntervalScale
 	local phase = GetPhaseOffset(step)
 	local nextTime = nil
 
