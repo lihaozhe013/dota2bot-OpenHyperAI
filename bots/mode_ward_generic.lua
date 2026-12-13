@@ -2,13 +2,27 @@ if GetBot():IsInvulnerable() or not GetBot():IsHero() or not string.find(GetBot(
 	return
 end
 
+-- Extreme Lite: ward spot selection evaluates hundreds of candidate spots with
+-- passability / vision / enemy-ward queries, which is one of the most expensive
+-- per-frame jobs left in the script. Setting Perf.DisableWardMode to true keeps
+-- the ward mode permanently inactive and never loads the ward spot database, so
+-- supports simply do not place wards anymore.
+
 local X = {}
 
 local bot = GetBot()
 local J = require(GetScriptDirectory()..'/FunLib/jmz_func')
-local W = require(GetScriptDirectory() ..'/FunLib/aba_ward_utility')
 local Customize = require(GetScriptDirectory()..'/Customize/general')
+local Perf = require( GetScriptDirectory()..'/FunLib/perf' )
 Customize.ThinkLess = Customize.Enable and Customize.ThinkLess or 1
+
+if Perf.DisableWardMode then
+	function GetDesire() return BOT_MODE_DESIRE_NONE end
+	function Think() end
+	return
+end
+
+local W = require(GetScriptDirectory() ..'/FunLib/aba_ward_utility')
 
 local nObserverWardCastRange = 500
 local nSentryWardCastRange = 500
@@ -18,8 +32,6 @@ local SentryWard = nil
 
 local hTargetSpot = nil
 local fLastWardPlantTime = -math.huge
-
-local Perf = require( GetScriptDirectory()..'/FunLib/perf' )
 
 local function GetDesireRaw()
 	if J.GetPosition(bot) <= 3 then return false end

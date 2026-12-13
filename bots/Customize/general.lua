@@ -75,10 +75,11 @@ Customize.Weak_Penalty = { type = "exp", base = 0.6 }
 Customize.Strict_Ban_Match = true
 
 -- To allow bots do trash talking in different scenarios: got fb, killing a human, etc. Disable this also disables GPT chat.
-Customize.Allow_Trash_Talk = true
+-- Extreme Lite: disabled, chat is pure overhead for a CPU-bound local lobby.
+Customize.Allow_Trash_Talk = false
 
 -- To allow bots response with GPT generated text to your chats in global channel. Disable Allow_Trash_Talk can disable this.
-Customize.Allow_AI_GPT_Response = true
+Customize.Allow_AI_GPT_Response = false
 
 -- Set the level of bots' trash talks. Disable Allow_Trash_Talk can disable this.
 -- 1 => no trash talks from ally bots, no taunt from enemy after it gets a kill. 2 => ally bots also trash talk to you, allow taunt from enemy after it gets a kill.
@@ -114,10 +115,11 @@ Customize.Fretbots = {
     Allow_To_Vote = true,
 
     -- Set to false disables all sounds from Fretbots mode
-    Play_Sounds = true,
+    -- Extreme Lite: disabled, removed the extra sound/event work.
+    Play_Sounds = false,
 
     -- Set to play chatwheel taunt sounds when human player died
-    Player_Death_Sound = true,
+    Player_Death_Sound = false,
 }
 
 -- Make bots think less, 0: fully think through, 1 to 10: think less and less frequently.

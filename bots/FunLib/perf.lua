@@ -39,6 +39,16 @@ Perf.PurchaseInterval = 0.50
 Perf.MinionThinkInterval = 1.50
 
 --[[
+    Extreme Lite hard cuts. Set any of these to false to restore the feature.
+
+    DisableWardMode: supports never place wards. Ward spot selection is by far
+    the most expensive remaining decision (hundreds of spot candidates, each
+    with passability / vision / enemy ward queries) and it also keeps the ward
+    spot database out of memory when the mode never runs.
+]]
+Perf.DisableWardMode = true
+
+--[[
     Wraps a desire function into a time-throttled one.
 
     local function GetDesireRaw() ... end
