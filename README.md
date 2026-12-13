@@ -85,6 +85,18 @@ You can start a bot game directly from the console without network or clicking U
 
 ---
 
+## Extreme Lite (low CPU mode)
+
+This fork is tuned for **local hosted lobbies**, where the same machine runs the
+server that executes all bot Lua. Bots think less often, skip wards and chat, and
+are generally dumber, in exchange for a stable framerate in long games.
+
+- Payload: [docs/EXTREME_LITE.md](docs/EXTREME_LITE.md)
+- Deploy: `powershell -ExecutionPolicy Bypass -File tools/deploy-local.ps1`
+- All tuning knobs: [bots/FunLib/perf.lua](bots/FunLib/perf.lua)
+
+---
+
 ## Developer Documentation
 
 This project uses [Claude Code](https://claude.ai/claude-code) for AI-assisted development. The [CLAUDE.md](CLAUDE.md) file provides task-specific instructions for common operations like patch updates, hero fixes, and adding new heroes.
