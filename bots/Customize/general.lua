@@ -65,6 +65,45 @@ Customize.Allow_Repeated_Heroes = false
 -- The max number of weak heroes allowed in a team the bots can pick.
 Customize.Weak_Hero_Cap = 1
 
+--[[
+    Extreme Lite: exclude heroes that control extra units (clones, summons,
+    illusions) from the bot pick pool.
+
+    Why: every extra controlled unit costs a per-unit AI callback, and hero-type
+    units (clones / illusions) also end up in every GetNearbyHeroes and
+    UNIT_LIST_*_HEROES result for all ten bots, which makes targeting, threat
+    evaluation and ability checks more expensive for the whole game.
+
+    Set to false to allow these heroes again.
+]]
+Customize.NoMultiUnitHeroes = true
+
+Customize.MultiUnitHeroes = {
+    'npc_dota_hero_meepo',            -- 4 clones
+    'npc_dota_hero_arc_warden',       -- tempest double
+    'npc_dota_hero_lone_druid',       -- spirit bear
+    'npc_dota_hero_chen',             -- dominated creeps
+    'npc_dota_hero_enchantress',      -- dominated creeps
+    'npc_dota_hero_visage',           -- familiars
+    'npc_dota_hero_lycan',            -- wolves
+    'npc_dota_hero_beastmaster',      -- boar + hawk
+    'npc_dota_hero_broodmother',      -- spiderlings
+    'npc_dota_hero_furion',           -- treants
+    'npc_dota_hero_venomancer',       -- plague wards
+    'npc_dota_hero_warlock',          -- golem
+    'npc_dota_hero_undying',          -- zombies
+    'npc_dota_hero_skeleton_king',    -- skeletons (scepter)
+    'npc_dota_hero_invoker',          -- forge spirits
+    'npc_dota_hero_naga_siren',       -- mirror image illusions
+    'npc_dota_hero_phantom_lancer',   -- juxtapose illusions
+    'npc_dota_hero_terrorblade',      -- conjure image illusions
+    'npc_dota_hero_shadow_demon',     -- disruption illusions
+    'npc_dota_hero_dark_seer',        -- wall of replica illusions
+    'npc_dota_hero_vengefulspirit',   -- scepter illusion
+    'npc_dota_hero_morphling',        -- replicate
+    'npc_dota_hero_techies',          -- mine entities
+}
+
 -- The weak penalty curve for bots picking weak heroes:
 --   { type="linear", k=0.25 }         ->  penalty = max(0, 1 - k * (weakPicked/cap))
 --   { type="quad",   k=1.0 }          ->  penalty = (1 - min(1, weakPicked/cap))^2

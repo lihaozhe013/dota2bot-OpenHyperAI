@@ -42,6 +42,36 @@ local okMatchupLib, HeroMatchups = pcall(require, GetScriptDirectory()..'/FunLib
 if not okMatchupLib then HeroMatchups = nil end
 HeroPositionMap = HeroPositionMap.GetHeroPositions()
 
+-- Extreme Lite: drop multi-unit heroes from the pick map so the role pools,
+-- the weighted random pool and the matchup scoring never consider them.
+-- GetHeroPositions() returns a fresh table, so this does not mutate a shared
+-- module table.
+local ExcludedHeroes = nil
+if Customize and Customize.NoMultiUnitHeroes and Customize.MultiUnitHeroes then
+	-- Heroes the user explicitly asked for in Radiant_Heros / Dire_Heros are
+	-- always kept, so an explicit setup never silently turns into "Random".
+	local tExplicit = (GetTeam() == TEAM_RADIANT) and Customize.Radiant_Heros or Customize.Dire_Heros
+	local function IsExplicitlyRequested(sHero)
+		if tExplicit == nil then return false end
+		for i = 1, #tExplicit do
+			if Utils.TrimString(tExplicit[i]) == sHero then return true end
+		end
+		return false
+	end
+
+	ExcludedHeroes = {}
+	for _, name in ipairs(Customize.MultiUnitHeroes) do
+		if not IsExplicitlyRequested(name) then
+			ExcludedHeroes[name] = true
+			HeroPositionMap[name] = nil
+		end
+	end
+end
+
+local function IsExcludedHero(sHero)
+	return ExcludedHeroes ~= nil and ExcludedHeroes[sHero] == true
+end
+
 if GAMEMODE_TURBO == nil then GAMEMODE_TURBO = 23 end
 
 --==============================================================================
@@ -175,7 +205,10 @@ local function ShouldPickDurableOrOtherSupports(name, position, minCount)
 end
 
 -- Build a weighted/screened list for a position, then cut to top-k
-local function GetPositionedPool(heroPosMap, position)
+-- nDepth bounds the "pool is small" re-merge pass so it can never recurse
+-- forever when the hero pool is heavily filtered.
+local function GetPositionedPool(heroPosMap, position, nDepth)
+    nDepth = nDepth or 0
     local heroList = {}
 	-- Pick from weighted options for the pos first.
     for heroName, roleWeights in pairs(heroPosMap) do
@@ -207,8 +240,8 @@ local function GetPositionedPool(heroPosMap, position)
     end
 
 	-- In case pool is small (rare), re-merge another pass
-	if #sortedHeroNames < 6 then
-		sortedHeroNames = Utils.CombineTablesUnique(sortedHeroNames, GetPositionedPool(heroPosMap, position))
+	if #sortedHeroNames < 6 and nDepth < 1 then
+		sortedHeroNames = Utils.CombineTablesUnique(sortedHeroNames, GetPositionedPool(heroPosMap, position, nDepth + 1))
 	end
     return sortedHeroNames
 end
@@ -227,12 +260,25 @@ tSelectPoolList = {
 	[5] = GetPositionedPool(HeroPositionMap, 5),
 }
 
+-- Safety: an empty role pool would make RandomInt(1, 0) raise an error.
+-- Fall back to every hero that is still allowed.
+for i = 1, 5 do
+	if #tSelectPoolList[i] == 0 then
+		tSelectPoolList[i] = GetAllHeroNames(HeroPositionMap)
+	end
+end
+
+local function PickFromPool(pool)
+	if pool == nil or #pool == 0 then return nil end
+	return pool[RandomInt(1, #pool)]
+end
+
 sSelectList = {
-	[1] = tSelectPoolList[1][RandomInt( 1, #tSelectPoolList[1] )],
-	[2] = tSelectPoolList[2][RandomInt( 1, #tSelectPoolList[2] )],
-	[3] = tSelectPoolList[3][RandomInt( 1, #tSelectPoolList[3] )],
-	[4] = tSelectPoolList[4][RandomInt( 1, #tSelectPoolList[4] )],
-	[5] = tSelectPoolList[5][RandomInt( 1, #tSelectPoolList[5] )],
+	[1] = PickFromPool(tSelectPoolList[1]),
+	[2] = PickFromPool(tSelectPoolList[2]),
+	[3] = PickFromPool(tSelectPoolList[3]),
+	[4] = PickFromPool(tSelectPoolList[4]),
+	[5] = PickFromPool(tSelectPoolList[5]),
 }
 
 --==============================================================================
@@ -436,6 +482,9 @@ end
 -- Single source of truth whether a hero can be picked *right now* by this team
 function X.CanPickHero(team, sHero)
 	if not sHero then return false end
+
+	-- Extreme Lite: multi-unit heroes are never picked by bots
+	if IsExcludedHero(sHero) then return false end
 
 	-- Bans always block
 	if X.IsBannedHero(sHero) then return false end
