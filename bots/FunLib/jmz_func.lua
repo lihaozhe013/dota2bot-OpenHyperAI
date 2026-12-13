@@ -4669,7 +4669,17 @@ function J.WeAreStronger(bot, nRadius)
 	-- Extreme Lite: only hero entities are relevant below (filtered with
 	-- J.IsValidHero anyway). Scanning UNIT_LIST_ALL touched every creep, ward and
 	-- summon on the map, which grows into the hundreds in a 40 minute game.
-	for _, unit in pairs(GetUnitList(UNIT_LIST_ALL_HEROES)) do
+	-- Note: the bot API has no UNIT_LIST_ALL_HEROES constant, so both sides are
+	-- merged into one local array.
+	local tHeroUnits = {}
+	for _, unit in pairs(GetUnitList(UNIT_LIST_ALLIED_HEROES)) do
+		tHeroUnits[#tHeroUnits + 1] = unit
+	end
+	for _, unit in pairs(GetUnitList(UNIT_LIST_ENEMY_HEROES)) do
+		tHeroUnits[#tHeroUnits + 1] = unit
+	end
+
+	for _, unit in pairs(tHeroUnits) do
 		if J.IsValidHero(unit)
 		and GetUnitToUnitDistance(bot, unit) <= nRadius
 		and J.GetHP(unit) > 0.1

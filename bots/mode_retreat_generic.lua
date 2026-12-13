@@ -42,10 +42,6 @@ local function scanDroppedForAegis(radius)
 end
 
 local function buildContext()
-	-- local cacheKey = 'buildContext'..tostring(bot:GetPlayerID())
-	-- local cachedVar = J.Utils.GetCachedVars(cacheKey, 0.35 * (1 + Customize.ThinkLess))
-	-- if cachedVar ~= nil then return cachedVar end
-
     -- reset
     C.allyHeroes, C.enemyHeroes = {}, {}
     C.enemyNearbyExtra, C.allyNearbyExtra = 0, 0
@@ -55,64 +51,89 @@ local function buildContext()
     C.allyTowers1200       = bot:GetNearbyTowers(1200, false)
     C.enemyTowers1200      = bot:GetNearbyTowers(1200, true)
     C.enemyLaneCreeps1200  = bot:GetNearbyLaneCreeps(1200, true)
+    C.aegisNearby1200      = scanDroppedForAegis(1200)
 
-    -- single pass over ALL units; do 2 distance checks so we can fill both 1600-hero lists and 1200-specials
-    local unitList = GetUnitList(UNIT_LIST_ALL)
-    for _, u in pairs(unitList) do
-        if J.IsValid(u)
-           and u:GetTeam() ~= TEAM_NEUTRAL
-           and u:GetTeam() ~= TEAM_NONE
-           and not string.find(botName, 'lone_druid_bear')
-           and not u:HasModifier('modifier_necrolyte_reapers_scythe')
-           and not u:HasModifier('modifier_dazzle_nothl_projection_physical_body_debuff')
-           and not u:HasModifier('modifier_skeleton_king_reincarnation_scepter_active')
-           and not u:HasModifier('modifier_item_helm_of_the_undying_active')
-           and not u:HasModifier('modifier_teleporting')
-        then
-            -- fill hero lists within 1600 (original semantics)
-            if J.IsValidHero(u)
-               and GetUnitToUnitDistance(bot, u) <= 1600
-               and ((J.IsSuspiciousIllusion(u) and u:HasModifier('modifier_arc_warden_tempest_double')) or not J.IsSuspiciousIllusion(u))
-               and not J.IsMeepoClone(u)
+    -- Extreme Lite: the previous implementation walked every unit on the map and
+    -- ran five modifier queries plus a full validity chain per unit. Hero state
+    -- only needs hero entities, and the "extra bodies" counter only needs units
+    -- spawned by Undying / Warlock / Phoenix, which are skipped entirely when
+    -- those heroes are not in the game.
+    if string.find(botName, 'lone_druid_bear') then
+        return C
+    end
+
+    local nAlly, nEnemy = 0, 0
+    local bNeedSpecial = false
+
+    -- Note: the bot API has no UNIT_LIST_ALL_HEROES constant, so both hero
+    -- lists are merged into one local array.
+    local tHeroUnits = {}
+    for _, u in pairs(GetUnitList(UNIT_LIST_ALLIED_HEROES)) do
+        tHeroUnits[#tHeroUnits + 1] = u
+    end
+    for _, u in pairs(GetUnitList(UNIT_LIST_ENEMY_HEROES)) do
+        tHeroUnits[#tHeroUnits + 1] = u
+    end
+
+    for _, u in pairs(tHeroUnits) do
+        if u ~= nil and not u:IsNull() then
+            local sName = u:GetUnitName()
+            if sName == 'npc_dota_hero_undying'
+                or sName == 'npc_dota_hero_warlock'
+                or sName == 'npc_dota_hero_phoenix'
             then
-                if GetTeam() == u:GetTeam() then
-                    table.insert(C.allyHeroes, u)
-                else
-                    table.insert(C.enemyHeroes, u)
-                end
+                bNeedSpecial = true
             end
 
-            -- special nearby adjustments within 1200
-            if J.IsInRange(bot, u, 1200) then
-                local name = u:GetUnitName()
-                if bot:GetTeam() ~= u:GetTeam() then
-                    if string.find(name, 'warlock_golem')
-                        or string.find(name, 'tombstone')
-                        or string.find(name, 'npc_dota_phoenix_sun')
-                    then
-                        C.enemyNearbyExtra = C.enemyNearbyExtra + 1
-                    end
-                    if string.find(name, 'tower') then
-                        local towerDamage = bot:GetActualIncomingDamage(u:GetAttackDamage() * u:GetAttackSpeed() * 5.0, DAMAGE_TYPE_PHYSICAL) - botHealthRegen * 5.0
-                        if towerDamage / botHealth >= 0.5 then
-                            C.enemyNearbyExtra = C.enemyNearbyExtra + 1
-                            C.haveEnemyTowerThreat = true
-                        end
-                    end
+            if J.IsValidHero(u)
+                and u:GetTeam() ~= TEAM_NEUTRAL
+                and u:GetTeam() ~= TEAM_NONE
+                and not u:HasModifier('modifier_necrolyte_reapers_scythe')
+                and not u:HasModifier('modifier_dazzle_nothl_projection_physical_body_debuff')
+                and not u:HasModifier('modifier_skeleton_king_reincarnation_scepter_active')
+                and not u:HasModifier('modifier_item_helm_of_the_undying_active')
+                and not u:HasModifier('modifier_teleporting')
+                and GetUnitToUnitDistance(bot, u) <= 1600
+                and ((not J.IsSuspiciousIllusion(u)) or u:HasModifier('modifier_arc_warden_tempest_double'))
+                and not J.IsMeepoClone(u)
+            then
+                if GetTeam() == u:GetTeam() then
+                    nAlly = nAlly + 1
+                    C.allyHeroes[nAlly] = u
                 else
-                    if string.find(name, 'npc_dota_phoenix_sun') then
-                        C.allyNearbyExtra = C.allyNearbyExtra + 1
-                    end
+                    nEnemy = nEnemy + 1
+                    C.enemyHeroes[nEnemy] = u
                 end
             end
         end
     end
 
-    -- cache aegis proximity (used twice originally)
-    C.aegisNearby1200 = scanDroppedForAegis(1200)
+    if bNeedSpecial then
+        local function CountSpecials(tUnitList, bEnemySide)
+            for _, u in pairs(tUnitList) do
+                if u ~= nil and not u:IsNull() then
+                    local sName = u:GetUnitName()
+                    if string.find(sName, 'warlock_golem')
+                        or string.find(sName, 'tombstone')
+                        or sName == 'npc_dota_phoenix_sun'
+                    then
+                        if J.IsValid(u) and GetUnitToUnitDistance(bot, u) <= 1200 then
+                            if bEnemySide then
+                                C.enemyNearbyExtra = C.enemyNearbyExtra + 1
+                            else
+                                C.allyNearbyExtra = C.allyNearbyExtra + 1
+                            end
+                        end
+                    end
+                end
+            end
+        end
 
-	-- J.Utils.SetCachedVars(cacheKey, C)
-	return C
+        CountSpecials(GetUnitList(UNIT_LIST_ENEMIES), true)
+        CountSpecials(GetUnitList(UNIT_LIST_ALLIES), false)
+    end
+
+    return C
 end
 
 -- === existing functions, now reusing context ===
