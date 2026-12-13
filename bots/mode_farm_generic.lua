@@ -113,8 +113,7 @@ function GetDesireHelper()
 		beVeryHighFarmer = J.GetPosition(bot) == 1
 	end
 
-	local LoneDruid = J.CheckLoneDruid()
-    local botActiveMode = bot:GetActiveMode()
+	local botActiveMode = bot:GetActiveMode()
 	local botActiveModeDesire = bot:GetActiveModeDesire()
     local bAlive = bot:IsAlive()
 	local bNotClone = not bot:HasModifier('modifier_arc_warden_tempest_double') and not J.IsMeepoClone(bot)
@@ -135,6 +134,7 @@ function GetDesireHelper()
     end
 
 	-- Expensive queries (only after early exits)
+	local LoneDruid = J.CheckLoneDruid()
     local botLevel = bot:GetLevel()
 	local bCore = J.IsCore(bot)
 	local bWeAreStronger = J.WeAreStronger(bot, 1600)

@@ -2515,25 +2515,36 @@ local printN = 0
 -- Unknown why but it seems to cause dota2 to crash due to changing the caching frequence, or maybe it's due to some nil exceptions.
 function J.GetNearbyHeroes(bot, nRadius, bEnemy, bBotMode)
 	if not bBotMode then bBotMode = BOT_MODE_NONE end
-	-- local nearbyHeroes = bot:GetNearbyHeroes(nRadius, bEnemy, bBotMode)
-	-- if printN <= 100000 then
-	-- 	printN = printN + 1
-	-- 	J.Utils.PrintTable(nearbyHeroes)
-	-- end
+
 	local nearby = bot:GetNearbyHeroes(nRadius, bEnemy, bBotMode)
 	if not nearby then
 		return nearby
 	end
 
 	local heroes = {}
-	for _, hero in pairs( nearby )
-	do
-		if J.IsValidHero(hero)
-		and not J.IsMeepoClone(hero)
-		and not bot:HasModifier('modifier_arc_warden_tempest_double') then
-			table.insert(heroes, hero)
+
+	-- This is invariant for the whole call, so it must not be evaluated once per
+	-- nearby hero (it used to be, which doubled the native calls of this helper).
+	if bot:HasModifier('modifier_arc_warden_tempest_double') then
+		return heroes
+	end
+
+	local nCount = 0
+	for i = 1, #nearby do
+		local hero = nearby[i]
+		if hero ~= nil
+			and not hero:IsNull()
+			and hero:CanBeSeen()
+			and hero:IsAlive()
+			and not hero:IsInvulnerable()
+			and hero:IsHero()
+			and not J.IsMeepoClone(hero)
+		then
+			nCount = nCount + 1
+			heroes[nCount] = hero
 		end
 	end
+
 	return heroes
 
     -- Cap the radius to a maximum value
@@ -4792,19 +4803,30 @@ function J.GetManaThreshold(bot, nManaCost, hAbilityList)
 	return fManaThreshold
 end
 
+-- Cached Lone Druid lookup. The previous implementation walked the full unit
+-- list and ran J.IsSuspiciousIllusion() on every unit of the map (which is a
+-- chain of up to 7 HasModifier queries per unit) on every farm desire update.
+local tLoneDruidCache = { time = -1000, hero = nil, bear = nil }
+
 function J.CheckLoneDruid()
-	local ld = {hero=nil,bear=nil}
-	for _, unit in pairs(GetUnitList(UNIT_LIST_ALL)) do
-		if J.IsValid(unit) and not J.IsSuspiciousIllusion(unit) then
-			local unitName = unit:GetUnitName()
-			if unitName == 'npc_dota_hero_lone_druid' then
-				ld.hero = unit
-			elseif unitName == 'npc_dota_hero_lone_druid_bear' then
-				ld.bear = unit
+	local now = DotaTime()
+	if now - tLoneDruidCache.time >= 2.0 then
+		local hero, bear = nil, nil
+		for _, unit in pairs(GetUnitList(UNIT_LIST_ALL)) do
+			if unit ~= nil and not unit:IsNull() then
+				local unitName = unit:GetUnitName()
+				if unitName == 'npc_dota_hero_lone_druid' then
+					if J.IsValid(unit) and not J.IsSuspiciousIllusion(unit) then hero = unit end
+				elseif unitName == 'npc_dota_hero_lone_druid_bear' then
+					if J.IsValid(unit) and not J.IsSuspiciousIllusion(unit) then bear = unit end
+				end
 			end
 		end
+		tLoneDruidCache.time = now
+		tLoneDruidCache.hero = hero
+		tLoneDruidCache.bear = bear
 	end
-	return ld
+	return { hero = tLoneDruidCache.hero, bear = tLoneDruidCache.bear }
 end
 
 function J.RandomForwardVector(length)
@@ -5684,31 +5706,33 @@ function J.GetMeepos()
 end
 
 function J.IsMeepoClone(hero)
-	if J.IsValidHero(hero)
-	and hero:GetUnitName() == 'npc_dota_hero_meepo'
-	then
-		for i = 0, 5
-		do
-			local hItem = hero:GetItemInSlot(i)
+	-- Cheap guards first: GetUnitName() is a single native call, while the full
+	-- validity check below is four of them. Only ~1 in 127 heroes is a Meepo.
+	if hero == nil or hero:IsNull() then return false end
+	if hero:GetUnitName() ~= 'npc_dota_hero_meepo' then return false end
+	if not J.IsValidHero(hero) then return false end
 
-			if hItem ~= nil
-			and not (hItem:GetName() == 'item_boots'
-					or hItem:GetName() == 'item_tranquil_boots'
-					or hItem:GetName() == 'item_arcane_boots'
-					or hItem:GetName() == 'item_power_treads'
-					or hItem:GetName() == 'item_phase_boots'
-					or hItem:GetName() == 'item_travel_boots'
-					or hItem:GetName() == 'item_boots_of_bearing'
-					or hItem:GetName() == 'item_guardian_greaves'
-					or hItem:GetName() == 'item_travel_boots_2'
-				)  
-			then
-				return false
-			end
+	for i = 0, 5
+	do
+		local hItem = hero:GetItemInSlot(i)
+
+		if hItem ~= nil
+		and not (hItem:GetName() == 'item_boots'
+				or hItem:GetName() == 'item_tranquil_boots'
+				or hItem:GetName() == 'item_arcane_boots'
+				or hItem:GetName() == 'item_power_treads'
+				or hItem:GetName() == 'item_phase_boots'
+				or hItem:GetName() == 'item_travel_boots'
+				or hItem:GetName() == 'item_boots_of_bearing'
+				or hItem:GetName() == 'item_guardian_greaves'
+				or hItem:GetName() == 'item_travel_boots_2'
+			)  
+		then
+			return false
 		end
+	end
 
-		return true
-    end
+	return true
 end
 
 function J.DoesSomeoneHaveModifier(nUnitList, modifierName)
