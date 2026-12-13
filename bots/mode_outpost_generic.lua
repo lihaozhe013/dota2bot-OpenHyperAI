@@ -15,6 +15,16 @@ local hAbilityCapture = bot:GetAbilityByName('ability_capture')
 
 local Perf = require( GetScriptDirectory()..'/FunLib/perf' )
 
+-- Extreme Lite: outpost capture only grants XP and costs a walk across the map,
+-- so it is skipped entirely. Set Perf.DisableOutpostMode to false to restore.
+if Perf.DisableOutpostMode then
+	function GetDesire() return BOT_MODE_DESIRE_NONE end
+	function Think() end
+	function OnStart() end
+	function OnEnd() end
+	return
+end
+
 local function GetDesireRaw()
 	-- local cacheKey = 'GetOutpostDesire'..tostring(bot:GetPlayerID())
 	-- local cachedVar = J.Utils.GetCachedVars(cacheKey, 0.5 * (1 + Customize.ThinkLess))

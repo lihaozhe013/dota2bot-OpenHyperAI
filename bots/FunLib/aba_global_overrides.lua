@@ -216,12 +216,11 @@ end
 
 local originalGetNearbyHeroes = CDOTA_Bot_Script.GetNearbyHeroes
 function CDOTA_Bot_Script:GetNearbyHeroes(nRadius, bEnemies, nMode)
-    if not self:CanBeSeen() then
-		-- print("GetNearbyHeroes has been called on unit can't be seen")
-		-- print("Stack Trace:", debug.traceback())
-		return nil
-	end
-    return originalGetNearbyHeroes(self, math.min(nRadius, 1600), bEnemies, nMode)
+	-- Extreme Lite: the previous CanBeSeen() guard cost one native call on every
+	-- query and returned nil while the bot itself was invisible, which makes
+	-- callers that index the result (list[1], #list) raise a runtime error.
+	-- The engine already filters by vision, so the query is always safe.
+	return originalGetNearbyHeroes(self, math.min(nRadius, 1600), bEnemies, nMode)
 end
 
 local originalIsMagicImmune = CDOTA_Bot_Script.IsMagicImmune

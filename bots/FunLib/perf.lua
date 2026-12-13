@@ -35,7 +35,9 @@ Perf.DesireInterval = 0.50
 Perf.SlowDesireInterval = 0.90
 
 -- Minimum time between two Think() executions of the active mode.
-Perf.ThinkInterval = 0.20
+-- Actions (move/attack/cast orders) persist until replaced, so a lower rate only
+-- makes reactions later, not movement choppier.
+Perf.ThinkInterval = 0.25
 
 -- Minimum time between two recalculations of ability / item usage.
 -- Hero SkillsComplement runs dozens of native queries per invocation.
@@ -65,10 +67,6 @@ Perf.DisableMinionThink = true
 -- enemy ward queries) and skipping it also keeps the ward spot database out of
 -- memory.
 Perf.DisableWardMode = true
-
--- Bots no longer walk to the side shop / secret shop to buy components.
--- They keep using the courier and their normal purchase list.
-Perf.DisableShopModes = true
 
 -- Bots no longer walk to outposts. Outpost capture only grants XP.
 Perf.DisableOutpostMode = true

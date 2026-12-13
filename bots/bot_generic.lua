@@ -13,6 +13,7 @@ then
 end
 
 function MinionThink(hMinionUnit)
+	if Perf.DisableMinionThink then return end
 	if not Utils.IsValidUnit(hMinionUnit) then return end
 	if hMinionUnit.lastMinionFrameProcessTime == nil then hMinionUnit.lastMinionFrameProcessTime = DotaTime() end
 	if DotaTime() - hMinionUnit.lastMinionFrameProcessTime < Perf.MinionThinkInterval then return end
