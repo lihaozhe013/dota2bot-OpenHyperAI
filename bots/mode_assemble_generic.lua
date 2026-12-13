@@ -55,7 +55,7 @@ function OnEnd()
 	assembleExpireTime = 0
 end
 
-function Think()
+local function ThinkRaw()
 	if J.CanNotUseAction(bot) then return end
 	if assembleLoc == nil then return end
 
@@ -67,3 +67,5 @@ function Think()
 
 	bot:Action_MoveToLocation(assembleLoc)
 end
+
+Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)

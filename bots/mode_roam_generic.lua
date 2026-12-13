@@ -142,7 +142,7 @@ function GetDesireHelper()
 	return BOT_MODE_DESIRE_NONE
 end
 
-function Think()
+local function ThinkRaw()
     if J.CanNotUseAction(bot) then return end
 	if J.Utils.IsBotThinkingMeaningfulAction(bot, Customize.ThinkLess, "roam") then return end
 
@@ -152,6 +152,8 @@ function Think()
 	ThinkGeneralRoaming() -- general items or conditions.
 	ThinkActualGankingInLanes()
 end
+
+Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)
 
 function ThinkIndividualRoaming()
 	if tangoDesire and tangoDesire > 0 and tangoTarget then

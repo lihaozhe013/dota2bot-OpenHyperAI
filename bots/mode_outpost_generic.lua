@@ -104,7 +104,7 @@ function OnEnd()
 	ShouldWaitInBaseToHeal = false
 end
 
-function Think()
+local function ThinkRaw()
 	if J.CanNotUseAction(bot) then return end
 	if J.Utils.IsBotThinkingMeaningfulAction(bot, Customize.ThinkLess, "outpost") then return end
 
@@ -124,6 +124,8 @@ function Think()
 		end
 	end
 end
+
+Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)
 
 function GetClosestOutpost()
 	local closest = nil

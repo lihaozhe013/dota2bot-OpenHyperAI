@@ -296,7 +296,7 @@ end
 -- ==============================
 -- Think
 -- ==============================
-function Think()
+local function ThinkRaw()
     if J.CanNotUseAction(bot) then return end
 	-- diabled think less to avoid failing to last hit
     -- if J.Utils.IsBotThinkingMeaningfulAction(bot, Customize.ThinkLess, "team_roam") then return end
@@ -347,6 +347,8 @@ function Think()
         return
     end
 end
+
+Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)
 
 -- ==============================
 -- Support / Carry target selection

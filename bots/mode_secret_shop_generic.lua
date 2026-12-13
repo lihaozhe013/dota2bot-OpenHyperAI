@@ -89,7 +89,7 @@ function OnEnd()
 
 end
 
-function Think()
+local function ThinkRaw()
 	if J.CanNotUseAction(bot) then return end
 	if bot:IsChanneling() 
 		or bot:NumQueuedActions() > 0
@@ -116,6 +116,8 @@ function Think()
 	end
 	
 end
+
+Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)
 
 --这些是AI会主动走到商店出售的物品
 function X.HaveItemToSell()

@@ -177,7 +177,7 @@ function GetBestDenyCreep(hCreepList)
 end
 
 if local_mode_laning_generic or (J.GetPosition(bot) == 1 and J.IsPosxHuman(5)) then
-	function Think()
+	local function ThinkRaw()
 		local hitCreep, moveToCreep = GetBestLastHitCreep(nEnemyCreeps)
 		if J.IsValid(hitCreep) then
 			if J.GetPosition(bot) <= 2 or not J.IsThereNonSelfCoreNearby(700)
@@ -217,6 +217,8 @@ if local_mode_laning_generic or (J.GetPosition(bot) == 1 and J.IsPosxHuman(5)) t
 
 		bot:Action_MoveToLocation(target_loc + RandomVector(50))
 	end
+
+	Think = Perf.Think(ThinkRaw, 0.08)
 end
 
 

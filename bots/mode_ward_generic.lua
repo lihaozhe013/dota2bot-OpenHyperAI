@@ -101,7 +101,7 @@ function GetDesireHelper()
 	return BOT_MODE_DESIRE_NONE
 end
 
-function Think()
+local function ThinkRaw()
 	if J.CanNotUseAction(bot) then return end
 	if J.Utils.IsBotThinkingMeaningfulAction(bot, Customize.ThinkLess, "ward") then return end
 	if hTargetSpot then
@@ -153,6 +153,8 @@ function Think()
 		end
 	end
 end
+
+Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)
 
 function X.IsSuitableToWard()
 	local nEnemyHeroes = bot:GetNearbyHeroes(1200, true, BOT_MODE_NONE)

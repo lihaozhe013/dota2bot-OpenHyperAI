@@ -478,7 +478,7 @@ function OnEnd()
 	bot:SetTarget(nil);
 end
 
-function Think()
+local function ThinkRaw()
 	if J.CanNotUseAction(bot) then return end
 	if J.Utils.IsBotThinkingMeaningfulAction(bot, Customize.ThinkLess, "farm") then return end
 	sec = math.floor(DotaTime()) % 60
@@ -728,6 +728,8 @@ function Think()
 	bot:Action_MoveToLocation( ( RB + DB )/2 );
 	return;
 end
+
+Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)
 
 function X.IsNearLaneFront( bot )
 	local testDist = 1600;

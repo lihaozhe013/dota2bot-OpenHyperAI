@@ -292,7 +292,7 @@ end
 local fNextMovementTime = 0
 local fStillAlive = 0
 local bTormentorAlive = false
-function Think()
+local function ThinkRaw()
     if J.CanNotUseAction(bot) then return end
     if J.Utils.IsBotThinkingMeaningfulAction(bot, Customize.ThinkLess, "side_shop") then return end
     if DotaTime() - bot.tormentor_kill_time <= nRestForSeconds then
@@ -366,6 +366,8 @@ function Think()
         end
     end
 end
+
+Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)
 
 function X.IsTormentorAlive()
     if IsLocationVisible(TormentorLocation) then

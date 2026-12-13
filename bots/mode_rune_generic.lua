@@ -250,7 +250,7 @@ end
 -- Think  (reference structure)
 --------------------------------------------------------------------
 local fNextMovementTime = -math.huge
-function Think()
+local function ThinkRaw()
 	if bot:IsInvulnerable() and bot:DistanceFromFountain() < 500 then
 		bot:Action_MoveToLocation(bot:GetLocation() + RandomVector(500))
 		return
@@ -424,6 +424,8 @@ function Think()
 		end
 	end
 end
+
+Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)
 
 --------------------------------------------------------------------
 -- InitRune  (from reference — stores rune state on bot handle)
