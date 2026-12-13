@@ -137,19 +137,10 @@ function CDOTA_Bot_Script:IsIllusion()
     return originalIsIllusion(self)
 end
 
-local originalHasModifier = CDOTA_Bot_Script.HasModifier
-function CDOTA_Bot_Script:HasModifier(sModifierName)
-    if not self:CanBeSeen() then
-		return false
-		-- print("HasModifier has been called on unit can't be seen")
-		-- print("Stack Trace:", debug.traceback())
-	end
-    -- if not self:IsHero() then
-	-- 	print("HasModifier has been called on non hero")
-	-- 	print("Stack Trace:", debug.traceback())
-	-- end
-    return originalHasModifier(self, sModifierName)
-end
+-- Extreme Lite: HasModifier is intentionally NOT wrapped anymore. The previous
+-- wrapper added one CanBeSeen() query to every single call, and HasModifier is
+-- the most frequently called engine method in this code base (thousands of
+-- call sites inside per-think loops), so it maps straight to the engine.
 
 local originalGetLocation = CDOTA_Bot_Script.GetLocation
 function CDOTA_Bot_Script:GetLocation()
@@ -236,29 +227,20 @@ end
 local originalIsMagicImmune = CDOTA_Bot_Script.IsMagicImmune
 function CDOTA_Bot_Script:IsMagicImmune()
 	if not self then return false end
-	-- local cacheKey = 'IsMagicImmune'..self:GetUnitName()
-	-- local cache = Utils.GetCachedVars(cacheKey, 0.15)
-	-- if cache ~= nil then return cache end
 
 	if self:CanBeSeen() then
+        -- Extreme Lite: only the four most common magic immunity sources are
+        -- probed. Every HasModifier call here is a native crossing, and this
+        -- function is called for every candidate cast target.
         if originalIsMagicImmune(self)
         or self:HasModifier('modifier_magic_immune')
+        or self:HasModifier('modifier_black_king_bar_immune')
         or self:HasModifier('modifier_juggernaut_blade_fury')
         or self:HasModifier('modifier_life_stealer_rage')
-        or self:HasModifier('modifier_black_king_bar_immune')
-        or self:HasModifier('modifier_huskar_life_break_charge')
-        or self:HasModifier('modifier_grimstroke_scepter_buff')
-        or self:HasModifier('modifier_pangolier_rollup')
-        or self:HasModifier('modifier_lion_mana_drain_immunity')
-        or self:HasModifier('modifier_dawnbreaker_fire_wreath_magic_immunity_tooltip')
-        or self:HasModifier('modifier_rattletrap_cog_immune')
-        or self:HasModifier('modifier_legion_commander_press_the_attack_immunity')
         then
-			-- Utils.SetCachedVars(cacheKey, true)
             return true
         end
     end
-	-- Utils.SetCachedVars(cacheKey, false)
     return false
 end
 
@@ -289,12 +271,20 @@ function CDOTA_Bot_Script:GetNearbyCreeps( nRadius, bEnemies)
 end
 
 local originalGetUnitName = CDOTA_Bot_Script.GetUnitName
+local tUnitNameFixCache = {}
 function CDOTA_Bot_Script:GetUnitName()
 	local uName = originalGetUnitName(self)
-	if string.find( uName, "lone_druid_bear" ) then
-		uName = 'npc_dota_hero_lone_druid_bear'
+	local sFixed = tUnitNameFixCache[uName]
+	if sFixed ~= nil then
+		return sFixed
 	end
-	return uName
+	if string.find( uName, "lone_druid_bear" ) then
+		sFixed = 'npc_dota_hero_lone_druid_bear'
+	else
+		sFixed = uName
+	end
+	tUnitNameFixCache[uName] = sFixed
+	return sFixed
 end
 
 local originalAction_UseAbility = CDOTA_Bot_Script.Action_UseAbility
