@@ -27,10 +27,12 @@ Perf.DesireInterval = 0.30
 Perf.SlowDesireInterval = 0.50
 
 -- Minimum time between two Think() executions of the active mode.
-Perf.ThinkInterval = 0.10
+Perf.ThinkInterval = 0.15
 
 -- Minimum time between two recalculations of ability / item usage.
-Perf.AbilityUsageInterval = 0.30
+-- Hero SkillsComplement runs dozens of native queries per invocation, so this is
+-- the main per-hero cost left after the mode throttling above.
+Perf.AbilityUsageInterval = 0.40
 
 -- Minimum time between two item purchase state machine steps.
 Perf.PurchaseInterval = 0.50
