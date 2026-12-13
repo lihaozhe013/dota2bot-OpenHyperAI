@@ -65,7 +65,7 @@ local function GetDesireRaw()
 	return res
 end
 
-GetDesire = Perf.Desire(GetDesireRaw, 0.35)
+GetDesire = Perf.Desire(GetDesireRaw, Perf.DesireInterval)
 
 function GetDesireHelper()
 	-- Utils.PrintPings(0.15)

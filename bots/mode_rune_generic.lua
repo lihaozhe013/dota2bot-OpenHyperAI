@@ -229,7 +229,7 @@ local function GetDesireRaw()
 	return BOT_MODE_DESIRE_NONE
 end
 
-GetDesire = Perf.Desire(GetDesireRaw, 0.40)
+GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval)
 
 --------------------------------------------------------------------
 -- OnStart / OnEnd

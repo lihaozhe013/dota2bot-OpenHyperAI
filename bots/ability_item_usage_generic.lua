@@ -8413,7 +8413,7 @@ end
 function CourierUsageThink()
 	if RefreshBotHandle() then return end
 	if bot.lastCourierFrameProcessTime == nil then bot.lastCourierFrameProcessTime = DotaTime() end
-	if DotaTime() > 30 and (DotaTime() - bot.lastCourierFrameProcessTime < 0.5) then return end
+	if DotaTime() > 30 and (DotaTime() - bot.lastCourierFrameProcessTime < Perf.CourierInterval) then return end
 	bot.lastCourierFrameProcessTime = DotaTime()
 	if not bot:IsIllusion() then CourierUsageComplement() end
 end
@@ -8421,7 +8421,7 @@ end
 function AbilityLevelUpThink()
 	if RefreshBotHandle() then return end
 	if bot.lastLevelUpFrameProcessTime == nil then bot.lastLevelUpFrameProcessTime = DotaTime() end
-	if DotaTime() > 30 and (DotaTime() - bot.lastLevelUpFrameProcessTime < 1) then return end
+	if DotaTime() > 30 and (DotaTime() - bot.lastLevelUpFrameProcessTime < Perf.LevelUpInterval) then return end
 	bot.lastLevelUpFrameProcessTime = DotaTime()
 	if not bot:IsIllusion() then AbilityLevelUpComplement() end
 end

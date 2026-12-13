@@ -128,7 +128,7 @@ local function GetDesireRaw()
     return res
 end
 
-GetDesire = Perf.Desire(GetDesireRaw, 0.20)
+GetDesire = Perf.Desire(GetDesireRaw, 0.30)
 
 function GetDesireHelper()
     botActiveMode = bot:GetActiveMode()
