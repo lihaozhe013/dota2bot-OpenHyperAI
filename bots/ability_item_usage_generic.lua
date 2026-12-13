@@ -9,10 +9,20 @@ local bDebugMode = ( 10 == 10 )
 
 local J = require( GetScriptDirectory()..'/FunLib/jmz_func' )
 local Utils = require( GetScriptDirectory()..'/FunLib/utils' )
+local Perf = require( GetScriptDirectory()..'/FunLib/perf' )
 local BotBuild = dofile( GetScriptDirectory().."/BotLib/"..string.gsub( botName, "npc_dota_", "" ) )
 local Localization = require( GetScriptDirectory()..'/FunLib/localization' )
 local Customize = require(GetScriptDirectory()..'/Customize/general')
 Customize.ThinkLess = Customize.Enable and Customize.ThinkLess or 1
+
+-- Extreme Lite: never recompute ability/item usage more often than this, no
+-- matter how low the configured ThinkLess value is. Each recompute walks the
+-- whole inventory (and the hero's ability set) with native queries.
+local function GetThinkInterval()
+	local nInterval = bot.frameProcessTime * (1 + Customize.ThinkLess)
+	if nInterval < Perf.AbilityUsageInterval then nInterval = Perf.AbilityUsageInterval end
+	return nInterval
+end
 if GAMEMODE_TURBO == nil then GAMEMODE_TURBO = 23 end
 if GAMEMODE_ARDM == nil then GAMEMODE_ARDM = 20 end
 
@@ -8377,7 +8387,7 @@ function ItemUsageThink()
 	if RefreshBotHandle() then return end
 	if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return end
 	if bot.lastItemFrameProcessTime == nil then bot.lastItemFrameProcessTime = DotaTime() end
-	if DotaTime() > 30 and (DotaTime() - bot.lastItemFrameProcessTime < (bot.frameProcessTime * (1 + Customize.ThinkLess))) then return end
+	if DotaTime() > 30 and (DotaTime() - bot.lastItemFrameProcessTime < GetThinkInterval()) then return end
 	bot.lastItemFrameProcessTime = DotaTime()
 	if not J.IsNoItemIllution(bot) then ItemUsageComplement() end
 end
@@ -8386,7 +8396,7 @@ function AbilityUsageThink()
 	if RefreshBotHandle() then return end
 	if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return end
 	if bot.lastAbilityFrameProcessTime == nil then bot.lastAbilityFrameProcessTime = DotaTime() end
-	if DotaTime() > 30 and (DotaTime() - bot.lastAbilityFrameProcessTime < (bot.frameProcessTime * (1 + Customize.ThinkLess))) and bot.isBear == nil then return end
+	if DotaTime() > 30 and (DotaTime() - bot.lastAbilityFrameProcessTime < GetThinkInterval()) and bot.isBear == nil then return end
 	bot.lastAbilityFrameProcessTime = DotaTime()
 	if BotBuild ~= nil and not J.IsNoAbilityIllution(bot) then BotBuild.SkillsComplement() end
 end

@@ -7,6 +7,11 @@ local Item = require( GetScriptDirectory()..'/FunLib/aba_item' )
 local Role = require( GetScriptDirectory()..'/FunLib/aba_role' )
 local J = require( GetScriptDirectory()..'/FunLib/jmz_func')
 local Utils = require( GetScriptDirectory()..'/FunLib/utils')
+local Perf = require( GetScriptDirectory()..'/FunLib/perf')
+
+-- Extreme Lite: the purchase state machine walks the whole buy list and the
+-- inventory; 2 Hz is plenty for buying and selling items.
+local PerfPurchaseReady = Perf.Gate(Perf.PurchaseInterval)
 
 local X = {}
 
@@ -437,6 +442,7 @@ local function TurboModeGeneralPurchase()
 end
 
 function ItemPurchaseThink()
+	if not PerfPurchaseReady() then return end
 	currentTime = DotaTime()
 
 	-- ARDM: detect stale hero instance and rebuild purchase list on hero swap
