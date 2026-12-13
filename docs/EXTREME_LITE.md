@@ -43,13 +43,17 @@ collector spikes.
 
 | Knob | Default | Meaning |
 |---|---|---|
-| `Perf.DesireInterval` | `0.30` | Recompute interval of a normal mode desire |
-| `Perf.SlowDesireInterval` | `0.50` | Push / defend / shop / roshan desires |
-| `Perf.ThinkInterval` | `0.15` | Active mode `Think()` (laning uses `0.08`) |
-| `Perf.AbilityUsageInterval` | `0.40` | Ability + item usage recalculation floor |
-| `Perf.PurchaseInterval` | `0.50` | Item purchase state machine |
-| `Perf.MinionThinkInterval` | `1.50` | Summoned unit AI |
+| `Perf.DesireInterval` | `0.50` | Recompute interval of a normal mode desire |
+| `Perf.SlowDesireInterval` | `0.90` | Push / defend / shop / roshan / rune desires |
+| `Perf.ThinkInterval` | `0.25` | Active mode `Think()` (laning uses `0.10`) |
+| `Perf.AbilityUsageInterval` | `0.60` | Ability + item usage recalculation floor |
+| `Perf.PurchaseInterval` | `1.00` | Item purchase state machine |
+| `Perf.CourierInterval` | `2.00` | Courier management |
+| `Perf.LevelUpInterval` | `2.00` | Ability level up |
+| `Perf.DisableMinionThink` | `true` | Summons/illusions use the engine default AI |
 | `Perf.DisableWardMode` | `true` | Supports never place wards, ward spot database is never loaded |
+| `Perf.DisableOutpostMode` | `true` | Outpost capture is skipped |
+| `Perf.StaggerPhase` | `true` | Spread each bot's schedule over the interval |
 
 Raising an interval makes bots dumber and slower but cheaper. Lowering it moves
 back toward vanilla behaviour.
@@ -121,10 +125,14 @@ game starts.
 
 Order of impact if you still drop frames:
 
-1. `Perf.DisableWardMode = true` (already default).
-2. Raise `Perf.DesireInterval` / `Perf.SlowDesireInterval` to 0.5 / 0.8.
-3. Raise `Perf.ThinkInterval` to 0.25.
-4. Raise `Perf.AbilityUsageInterval` to 0.6.
-5. Only then consider raising `Customize.ThinkLess` in `Customize/general.lua`.
+1. Raise `Perf.DesireInterval` / `Perf.SlowDesireInterval` to 0.8 / 1.2.
+2. Raise `Perf.ThinkInterval` to 0.35.
+3. Raise `Perf.AbilityUsageInterval` to 0.9.
+4. Raise `Perf.PurchaseInterval` to 2.0.
+5. Reduce the lobby size (e.g. 4v4): engine-side bot simulation is a large part
+   of the local host cost and cannot be reduced from Lua.
+
+The complete list of behavioural changes is in
+[SIMPLIFICATIONS.md](SIMPLIFICATIONS.md).
 
 If bots feel too passive, move the intervals back down in small steps.
