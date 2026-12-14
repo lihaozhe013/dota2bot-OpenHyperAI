@@ -142,6 +142,28 @@ Sanity checks that make the reading unambiguous:
 - The console log drops lines when the engine writes faster than it flushes, so
   missing blocks are normal; each block is still internally consistent.
 
+### The jitter line is the one that detects stutter
+
+An average tick rate cannot show a stutter: one 100 ms hitch every two seconds
+barely moves a 30 s average, yet it is exactly what a player feels. The engine
+calls `AbilityUsageThink` once per bot per server tick, so the gap between two
+consecutive calls of the same bot is that bot's tick interval. Every block also
+prints its histogram:
+
+```
+[Perf] jitter ms <=45:2901(99.6%) 45-70:8(0.3%) 70-100:2(0.1%) 150-250:1(0.0%)
+```
+
+| Reading | Conclusion |
+|---|---|
+| `<=45` at 99 % or more, nothing above 100 | the server does not hitch; look at the client |
+| a visible share in `70-100` / `100-150` / `150-250` during fights | the server hitches, keep cutting server side cost |
+| jitter only while `Perf.Profile` is on | the profiler printing itself is the cost |
+| jitter only while `-condebug` is on | console mirroring to disk is the cost |
+
+Buckets are milliseconds; gaps above one second are dropped because they are
+respawns.
+
 To stop the reports, set `Perf.Profile = false`.
 
 ---

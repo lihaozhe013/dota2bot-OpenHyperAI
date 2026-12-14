@@ -94,6 +94,7 @@ are generally dumber, in exchange for a stable framerate in long games.
 - Overview and tuning: [docs/EXTREME_LITE.md](docs/EXTREME_LITE.md)
 - Full list of simplifications vs upstream: [docs/SIMPLIFICATIONS.md](docs/SIMPLIFICATIONS.md)
 - Measuring where frame time goes: [docs/PERF_MEASURE.md](docs/PERF_MEASURE.md)
+- Session handoff, open issues and next experiments: [docs/HANDOFF.md](docs/HANDOFF.md)
 - Deploy: `powershell -ExecutionPolicy Bypass -File tools/deploy-local.ps1`
 - All tuning knobs: [bots/FunLib/perf.lua](bots/FunLib/perf.lua)
 

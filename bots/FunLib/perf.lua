@@ -137,6 +137,31 @@ function Perf.RegisterBot(nPlayerId)
 	Perf.nBots = Perf.nBots + 1
 end
 
+-- Tick jitter histogram.
+--
+-- A 30 s average tick rate cannot show a stutter: one 100 ms hitch every two
+-- seconds barely moves the average, but it is exactly what a player feels as
+-- 'the server is stuttering'. The engine calls AbilityUsageThink once per bot
+-- per server tick, so the gap between two consecutive calls of the same bot is
+-- the server tick interval. A healthy local server gives ~33.3 ms every time.
+--
+-- Buckets are in milliseconds. Gaps above one second are dropped: they are
+-- respawns and hero swaps, not hitches.
+Perf.tJitter = { 0, 0, 0, 0, 0, 0 }
+Perf.tJitterEdge = { 45, 70, 100, 150, 250, 1000 }
+Perf.tJitterName = { '<=45', '45-70', '70-100', '100-150', '150-250', '250-1000' }
+
+function Perf.Jitter(fDelta)
+	if fDelta == nil or fDelta <= 0 or fDelta > 1.0 then return end
+	local fMs = fDelta * 1000
+	for i = 1, 6 do
+		if fMs <= Perf.tJitterEdge[i] then
+			Perf.tJitter[i] = Perf.tJitter[i] + 1
+			return
+		end
+	end
+end
+
 local bHasClock = (type(os) == 'table' and type(os.clock) == 'function')
 local tStat = {}
 local fStatTotal = 0
@@ -226,6 +251,20 @@ local function Report()
 		print(string.format('[Perf]   %-32s %7.1fms n=%-6d %.0fus/call',
 			tKeys[i], st.t * 1000, st.n, (st.n > 0) and (st.t * 1000000 / st.n) or 0))
 	end
+
+	-- One line for the tick jitter histogram.
+	local sJit = ''
+	local nJit = 0
+	for i = 1, 6 do nJit = nJit + Perf.tJitter[i] end
+	for i = 1, 6 do
+		if Perf.tJitter[i] > 0 then
+			sJit = sJit .. string.format('%s:%d(%.1f%%) ', Perf.tJitterName[i], Perf.tJitter[i], 100 * Perf.tJitter[i] / nJit)
+		end
+	end
+	if nJit > 0 then
+		print('[Perf] jitter ms ' .. sJit)
+	end
+	for i = 1, 6 do Perf.tJitter[i] = 0 end
 
 	for i = 1, #tKeys do
 		tStat[tKeys[i]].n = 0

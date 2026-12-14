@@ -8414,19 +8414,18 @@ function ItemUsageThink()
 	end
 end
 
+-- Per bot: game time of this bot's previous AbilityUsageThink invocation.
+-- The engine calls it once per bot per server tick, so the delta is the server
+-- tick interval for this bot (see Perf.Jitter).
 local fLastTickTime = nil
 
 function AbilityUsageThink()
 	if RefreshBotHandle() then return end
 	if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return end
 	if Perf.Profile then
-		-- Counts how many distinct values of DotaTime() are seen, which is the
-		-- server tick rate (ability_calls / ticks = invocations per tick).
 		local fNow = DotaTime()
-		if fNow ~= fLastTickTime then
-			fLastTickTime = fNow
-			Perf.Count('ticks')
-		end
+		if fLastTickTime ~= nil then Perf.Jitter(fNow - fLastTickTime) end
+		fLastTickTime = fNow
 		Perf.Count('ability_calls')
 	end
 	if not AbilityUsageReady() then return end
