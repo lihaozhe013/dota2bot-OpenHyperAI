@@ -76,10 +76,24 @@ function Generic.GetDesire()
 		end
 	end
 
-	-- Main engagement logic: check each visible enemy
+	-- Main engagement logic: pre-filter illusions once instead of inside nested loops
 	local fAllyDamage = 0
-	local unitList_allies = GetUnitList(UNIT_LIST_ALLIED_HEROES)
-	local unitList_enemies = GetUnitList(UNIT_LIST_ENEMY_HEROES)
+	local unitList_allies = {}
+	local nAllies = 0
+	for _, u in ipairs(GetUnitList(UNIT_LIST_ALLIED_HEROES)) do
+		if J.IsValidHero(u) and not J.IsSuspiciousIllusion(u) then
+			nAllies = nAllies + 1
+			unitList_allies[nAllies] = u
+		end
+	end
+	local unitList_enemies = {}
+	local nEnemies = 0
+	for _, u in ipairs(GetUnitList(UNIT_LIST_ENEMY_HEROES)) do
+		if J.IsValidHero(u) and not J.IsSuspiciousIllusion(u) then
+			nEnemies = nEnemies + 1
+			unitList_enemies[nEnemies] = u
+		end
+	end
 
 	for _, enemyHero in ipairs(unitList_enemies) do
 		if J.IsValidHero(enemyHero)

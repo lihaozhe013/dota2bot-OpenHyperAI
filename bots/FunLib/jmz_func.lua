@@ -496,26 +496,54 @@ function J.GetAlliesNearLoc( vLoc, nRadius )
 
 end
 
+function J.GetValidEnemyHeroes()
+	local enemyHeroes = {}
+	local nCount = 0
+	local rawEnemyHeroes = GetUnitList(UNIT_LIST_ENEMY_HEROES)
+	for i = 1, #rawEnemyHeroes do
+		local u = rawEnemyHeroes[i]
+		if J.IsValidHero(u) then
+			nCount = nCount + 1
+			enemyHeroes[nCount] = u
+		end
+	end
+	return enemyHeroes
+end
+
+function J.GetEnemyCreeps()
+	local enemyCreeps = {}
+	local nCount = 0
+	local rawEnemies = GetUnitList(UNIT_LIST_ENEMIES)
+	for i = 1, #rawEnemies do
+		local u = rawEnemies[i]
+		if u:IsCreep() or u:IsAncientCreep() then
+			nCount = nCount + 1
+			enemyCreeps[nCount] = u
+		end
+	end
+	return enemyCreeps
+end
+
 function J.GetEnemiesNearLoc(vLoc, nRadius)
 	if vLoc == nil then return {} end
-	-- local cacheKey = 'GetEnemiesNearLoc'..tostring(nRadius) ..tostring(J.ToNearest500(vLoc.x))..'-'..tostring(J.ToNearest500(vLoc.y))
-	-- local cache = J.Utils.GetCachedVars(cacheKey, 0.5)
-	-- if cache ~= nil then return cache end
 
 	local enemies = {}
+	local nCount = 0
 	for _, enemyHero in pairs(GetUnitList(UNIT_LIST_ENEMY_HEROES))
 	do
-		if J.IsValidHero(enemyHero)
-		and GetUnitToLocationDistance(enemyHero, vLoc) <= nRadius
+		if enemyHero ~= nil
+		and not enemyHero:IsNull()
+		and not enemyHero.is_suspicious_illusion
+		and J.IsValidHero(enemyHero)
 		and not J.IsSuspiciousIllusion(enemyHero)
+		and GetUnitToLocationDistance(enemyHero, vLoc) <= nRadius
 		and not J.IsMeepoClone(enemyHero)
 		and not enemyHero:HasModifier('modifier_arc_warden_tempest_double')
 		then
-			table.insert(enemies, enemyHero)
+			nCount = nCount + 1
+			enemies[nCount] = enemyHero
 		end
 	end
-
-	-- J.Utils.SetCachedVars(cacheKey, enemies)
 
 	return enemies
 end
@@ -779,24 +807,15 @@ function J.IsSuspiciousIllusion( npcTarget )
 		return npcTarget.is_suspicious_illusion
 	end
 	if not npcTarget:CanBeSeen() then
-		npcTarget.is_suspicious_illusion = false
+		-- Do not cache false while unseen: an illusion spawned in fog or
+		-- Doppelganger would otherwise stay permanently flagged as a real hero.
 		return false
 	end
 
-	if npcTarget:CanBeSeen() and (
-		not npcTarget:IsHero()
+	if not npcTarget:IsHero()
 		or npcTarget:IsCastingAbility()
 		or npcTarget:IsUsingAbility()
 		or npcTarget:IsChanneling()
-	)
-		-- or npcTarget:HasModifier( "modifier_item_satanic_unholy" )
-		-- or npcTarget:HasModifier( "modifier_item_mask_of_madness_berserk" )
-		-- or npcTarget:HasModifier( "modifier_black_king_bar_immune" )
-		-- or npcTarget:HasModifier( "modifier_rune_doubledamage" )
-		-- or npcTarget:HasModifier( "modifier_rune_regen" )
-		-- or npcTarget:HasModifier( "modifier_rune_haste" )
-		-- or npcTarget:HasModifier( "modifier_rune_arcane" )
-		-- or npcTarget:HasModifier( "modifier_item_phase_boots_active" )
 	then
 		npcTarget.is_suspicious_illusion = false
 		return false
@@ -855,9 +874,9 @@ end
 function J.CanCastAbilityOnTarget( npcTarget, bIgnoreMagicImmune )
 
 	return npcTarget:CanBeSeen()
-			and ( bIgnoreMagicImmune or not npcTarget:IsMagicImmune() )
-			and not npcTarget:IsInvulnerable()
 			and not J.IsSuspiciousIllusion( npcTarget )
+			and not npcTarget:IsInvulnerable()
+			and ( bIgnoreMagicImmune or not npcTarget:IsMagicImmune() )
 			and not J.HasForbiddenModifier( npcTarget )
 			-- and not J.IsAllyCanKill( npcTarget )
 
@@ -965,8 +984,8 @@ end
 
 function J.CanCastOnMagicImmune( npcTarget )
 	return npcTarget:CanBeSeen()
-			and not npcTarget:IsInvulnerable()
 			and not J.IsSuspiciousIllusion( npcTarget )
+			and not npcTarget:IsInvulnerable()
 			and not J.HasForbiddenModifier( npcTarget )
 			-- and not J.IsAllyCanKill( npcTarget )
 
@@ -993,9 +1012,9 @@ end
 function J.CanCastOnNonMagicImmune( npcTarget )
 
 	return npcTarget:CanBeSeen()
-			and not npcTarget:IsMagicImmune()
-			and not npcTarget:IsInvulnerable()
 			and not J.IsSuspiciousIllusion( npcTarget )
+			and not npcTarget:IsInvulnerable()
+			and not npcTarget:IsMagicImmune()
 			and not J.HasForbiddenModifier( npcTarget )
 
 end
@@ -1172,15 +1191,21 @@ function J.HasForbiddenModifier( npcTarget )
 
 	if npcTarget:IsHero()
 	then
-		local enemies = J.GetNearbyHeroes(npcTarget, 800, false, BOT_MODE_NONE )
-		if enemies ~= nil and #enemies >= 2
+		local bHasUndeadMod = false
+		for _, mod in pairs( J.Buff['enemy_is_undead'] )
+		do
+			if npcTarget:HasModifier( mod )
+			then
+				bHasUndeadMod = true
+				break
+			end
+		end
+		if bHasUndeadMod
 		then
-			for _, mod in pairs( J.Buff['enemy_is_undead'] )
-			do
-				if npcTarget:HasModifier( mod )
-				then
-					return true
-				end
+			local enemies = J.GetNearbyHeroes(npcTarget, 800, false, BOT_MODE_NONE )
+			if enemies ~= nil and #enemies >= 2
+			then
+				return true
 			end
 		end
 		
@@ -1567,12 +1592,12 @@ local function IsEnemyTerrorbladeNear(unit, nRadius)
 	return false
 end
 
-local function GetUnitAttackDamage(unit, fInterval, bIllusion)
-	if J.IsValid(unit) then
+local function GetUnitAttackDamage(unit, fInterval, bIllusion, sKnownName)
+	if sKnownName ~= nil or J.IsValid(unit) then
 		local nAttackDamage = unit:GetAttackDamage()
-		local sUnitName = unit:GetUnitName()
+		local sUnitName = sKnownName or unit:GetUnitName()
 
-		if bIllusion and J.IsSuspiciousIllusion(unit) then
+		if bIllusion and (sKnownName ~= nil or J.IsSuspiciousIllusion(unit)) then
 			if string.find(sUnitName, 'phantom_lancer') then
 				nAttackDamage = nAttackDamage * 0.19
 			elseif string.find(sUnitName, 'naga_siren') then
@@ -3758,16 +3783,21 @@ function J.GetAllyList( bot, nRadius )
 
 	if nRadius > 1600 then nRadius = 1600 end
 
-	local nRealAllyList = {}
 	local nCandidate = J.GetNearbyHeroes(bot, nRadius, false, BOT_MODE_NONE )
 	if #nCandidate <= 1 then return nCandidate end
 
-	for _, ally in pairs( nCandidate )
-	do
-		if ally ~= nil and ally:IsAlive()
-			and not ally:IsIllusion()
-		then
-			table.insert( nRealAllyList, ally )
+	local nRealAllyList = {}
+	local nCount = 0
+	for i = 1, #nCandidate do
+		local ally = nCandidate[i]
+		local bIsIllu = ally._is_illusion
+		if bIsIllu == nil then
+			bIsIllu = ally:IsIllusion()
+			ally._is_illusion = bIsIllu
+		end
+		if not bIsIllu then
+			nCount = nCount + 1
+			nRealAllyList[nCount] = ally
 		end
 	end
 
@@ -3835,16 +3865,16 @@ end
 function J.GetEnemyList( bot, nRadius )
 
 	if nRadius > 1600 then nRadius = 1600 end
-	local nRealEnemyList = {}
 	local nCandidate = J.GetNearbyHeroes(bot, nRadius, true, BOT_MODE_NONE )
 	if nCandidate[1] == nil then return nCandidate end
 
-	for _, enemy in pairs( nCandidate )
-	do
-		if enemy ~= nil and type(enemy) == "table" and enemy:IsAlive()
-			and not J.IsSuspiciousIllusion( enemy )
-		then
-			table.insert( nRealEnemyList, enemy )
+	local nRealEnemyList = {}
+	local nCount = 0
+	for i = 1, #nCandidate do
+		local enemy = nCandidate[i]
+		if enemy ~= nil and not J.IsSuspiciousIllusion( enemy ) then
+			nCount = nCount + 1
+			nRealEnemyList[nCount] = enemy
 		end
 	end
 
@@ -4730,19 +4760,19 @@ function J.WeAreStronger(bot, nRadius)
 		and unit:GetTeam() ~= TEAM_NONE
 		then
 			local sUnitName = unit:GetUnitName()
-			local fMul = GetHealthMultiplier(unit)
-			local fMul_Illusion = RemapValClamped(J.GetHP(unit), 0.25, 1, 0, 1)
+			local bIsIllusion = J.IsSuspiciousIllusion(unit)
+				and not (sUnitName == 'npc_dota_hero_arc_warden' and unit:HasModifier('modifier_arc_warden_tempest_double'))
 
 			if GetTeam() == unit:GetTeam() then
-				if not unit:HasModifier('modifier_arc_warden_tempest_double')
-				and J.IsSuspiciousIllusion(unit)
-				then
-					local nDamage = GetUnitAttackDamage(unit, 5.0, true)
+				if bIsIllusion then
+					local fMul_Illusion = RemapValClamped(J.GetHP(unit), 0.25, 1, 0, 1)
+					local nDamage = GetUnitAttackDamage(unit, 5.0, true, sUnitName)
 					if nDamage then
 						ourPower = ourPower + (math.log(1 + unit:GetOffensivePower())) * ((math.sqrt(Max(0, nDamage)))) * fMul_Illusion
 						ourPowerRaw = ourPowerRaw + (math.log(1 + unit:GetRawOffensivePower())) * (math.sqrt(Max(0, nDamage))) * fMul_Illusion
 					end
 				else
+					local fMul = GetHealthMultiplier(unit)
 					if not J.IsMeepoClone(unit)
 					and not string.find(sUnitName, 'lone_druid_bear')
 					and not unit:HasModifier('modifier_item_helm_of_the_undying_active')
@@ -4753,14 +4783,14 @@ function J.WeAreStronger(bot, nRadius)
 					ourPowerRaw = ourPowerRaw + (math.log(1 + unit:GetRawOffensivePower())) * (math.sqrt(Max(0, unit:GetAttackDamage() * unit:GetAttackSpeed() * 5))) * fMul
 				end
 			else
-				if not unit:HasModifier('modifier_arc_warden_tempest_double')
-				and J.IsSuspiciousIllusion(unit)
-				then
-					local nDamage = GetUnitAttackDamage(unit, 5.0, true)
+				if bIsIllusion then
+					local fMul_Illusion = RemapValClamped(J.GetHP(unit), 0.25, 1, 0, 1)
+					local nDamage = GetUnitAttackDamage(unit, 5.0, true, sUnitName)
 					if nDamage then
 						enemyPower = enemyPower + (math.log(1 + unit:GetRawOffensivePower())) * (math.sqrt(Max(0, nDamage))) * fMul_Illusion
 					end
 				else
+					local fMul = GetHealthMultiplier(unit)
 					if not J.IsMeepoClone(unit)
 					and not string.find(sUnitName, 'lone_druid_bear')
 					and not unit:HasModifier('modifier_item_helm_of_the_undying_active')

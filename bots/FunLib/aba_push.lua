@@ -112,15 +112,9 @@ function updateUnitStateCache()
         lastUpdate = now,
         enemyBuildings = GetUnitList(UnitType.EnemyBuildings),
         alliedHeroes = GetUnitList(UnitType.AlliedHeroes),
-        enemyHeroes = __TS__ArrayFilter(
-            GetUnitList(UnitType.Enemies),
-            function(____, u) return jmz.IsValidHero(u) end
-        ),
+        enemyHeroes = jmz.GetValidEnemyHeroes(),
         alliedCreeps = GetUnitList(UnitType.AlliedCreeps),
-        enemyCreeps = __TS__ArrayFilter(
-            GetUnitList(UnitType.Enemies),
-            function(____, u) return u:IsCreep() or u:IsAncientCreep() end
-        )
+        enemyCreeps = jmz.GetEnemyCreeps()
     }
     return unitStateCache
 end

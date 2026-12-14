@@ -303,15 +303,9 @@ function updateDefendUnitStateCache()
         lastUpdate = now,
         enemyBuildings = GetUnitList(UnitType.EnemyBuildings),
         alliedHeroes = GetUnitList(UnitType.AlliedHeroes),
-        enemyHeroes = __TS__ArrayFilter(
-            GetUnitList(UnitType.Enemies),
-            function(____, u) return jmz.IsValidHero(u) end
-        ),
+        enemyHeroes = jmz.GetValidEnemyHeroes(),
         alliedCreeps = GetUnitList(UnitType.AlliedCreeps),
-        enemyCreeps = __TS__ArrayFilter(
-            GetUnitList(UnitType.Enemies),
-            function(____, u) return u:IsCreep() or u:IsAncientCreep() end
-        ),
+        enemyCreeps = jmz.GetEnemyCreeps(),
         teamMembers = teamMembers
     }
     return defendUnitStateCache
@@ -366,19 +360,23 @@ function WeightedEnemiesAroundLocation(vLoc, nRadius)
     local count = 0
     for ____, unit in ipairs(unitState.enemyHeroes) do
         if jmz.IsValid(unit) and GetUnitToLocationDistance(unit, vLoc) <= nRadius then
-            local name = unit:GetUnitName()
-            if jmz.IsValidHero(unit) and not jmz.IsSuspiciousIllusion(unit) then
-                count = count + (jmz.IsCore(unit) and 1 or 0.5)
-            elseif ({string.find(name, "upgraded_mega")}) ~= nil then
-                count = count + 0.6
-            elseif ({string.find(name, "upgraded")}) ~= nil then
-                count = count + 0.4
-            elseif ({string.find(name, "siege")}) ~= nil and ({string.find(name, "upgraded")}) == nil then
-                count = count + 0.5
-            elseif ({string.find(name, "warlock_golem")}) ~= nil or ({string.find(name, "lone_druid_bear")}) ~= nil then
-                count = count + 1
-            elseif unit:IsCreep() or unit:IsAncientCreep() or unit:IsDominated() or unit:HasModifier("modifier_chen_holy_persuasion") or unit:HasModifier("modifier_dominated") then
-                count = count + 0.2
+            if jmz.IsValidHero(unit) then
+                if not jmz.IsSuspiciousIllusion(unit) then
+                    count = count + (jmz.IsCore(unit) and 1 or 0.5)
+                end
+            else
+                local name = unit:GetUnitName()
+                if ({string.find(name, "upgraded_mega")}) ~= nil then
+                    count = count + 0.6
+                elseif ({string.find(name, "upgraded")}) ~= nil then
+                    count = count + 0.4
+                elseif ({string.find(name, "siege")}) ~= nil and ({string.find(name, "upgraded")}) == nil then
+                    count = count + 0.5
+                elseif ({string.find(name, "warlock_golem")}) ~= nil or ({string.find(name, "lone_druid_bear")}) ~= nil then
+                    count = count + 1
+                elseif unit:IsCreep() or unit:IsAncientCreep() or unit:IsDominated() or unit:HasModifier("modifier_chen_holy_persuasion") or unit:HasModifier("modifier_dominated") then
+                    count = count + 0.2
+                end
             end
         end
     end
