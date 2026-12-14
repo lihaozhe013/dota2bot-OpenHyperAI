@@ -8414,10 +8414,21 @@ function ItemUsageThink()
 	end
 end
 
+local fLastTickTime = nil
+
 function AbilityUsageThink()
 	if RefreshBotHandle() then return end
 	if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return end
-	if Perf.Profile then Perf.Count('ability_calls') end
+	if Perf.Profile then
+		-- Counts how many distinct values of DotaTime() are seen, which is the
+		-- server tick rate (ability_calls / ticks = invocations per tick).
+		local fNow = DotaTime()
+		if fNow ~= fLastTickTime then
+			fLastTickTime = fNow
+			Perf.Count('ticks')
+		end
+		Perf.Count('ability_calls')
+	end
 	if not AbilityUsageReady() then return end
 	if BotBuild ~= nil and not J.IsNoAbilityIllution(bot) then
 		if Perf.Profile then Perf.Run('hero_skills', BotBuild.SkillsComplement) else BotBuild.SkillsComplement() end
