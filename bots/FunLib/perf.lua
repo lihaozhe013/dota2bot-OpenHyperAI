@@ -100,27 +100,29 @@ Perf.ProfileReportEvery = 30
 -- Internal helpers
 --============================================================================
 
--- Per bot phase in [0, 1). Derived from the player id so it is stable and
--- evenly distributed over the ten lobby slots without depending on math.random
--- being seeded differently per Lua state.
-local nPhase = nil
-local function GetPhase()
-	if nPhase == nil then
-		local nId = 0
-		local ok, value = pcall(function() return GetBot():GetPlayerID() end)
-		if ok and type(value) == 'number' and value >= 0 then
-			nId = value
-		end
-		nPhase = (nId % 10) / 10
+-- Per-bot phase in [0, 1) plus a deterministic per-wrapper sub-phase.
+-- Derived from GetPlayerID() at wrapper creation time so every bot in the
+-- shared team Lua VM gets its own slot offset (never cached in a module global),
+-- and multiple callbacks of the same bot spread across the interval instead of
+-- colliding on the same server tick.
+local tBotSeq = {}
+local function GetBotId()
+	local ok, value = pcall(function() return GetBot():GetPlayerID() end)
+	if ok and type(value) == 'number' and value >= 0 then
+		return value
 	end
-	return nPhase
+	return 0
 end
 
 local function GetPhaseOffset(step)
 	if not Perf.StaggerPhase then
 		return 0
 	end
-	return GetPhase() * step
+	local nId = GetBotId()
+	local nSeq = (tBotSeq[nId] or 0) + 1
+	tBotSeq[nId] = nSeq
+	local fFrac = ((nId % 10) / 10 + ((nSeq - 1) * 0.6180339887) % 1) % 1
+	return fFrac * step
 end
 
 --============================================================================
