@@ -89,42 +89,58 @@ Set it back to `1` afterwards.
 
 ## 4. Reading the `[Perf]` output
 
-`Perf.Profile` is enabled by default in this build. Every 30 seconds of game time
-each bot prints a block like:
+`Perf.Profile` is enabled by default in this build. Every 30 seconds of game
+time a block like this is printed to the console:
 
 ```
-[Perf] bot3 t=1240s window=30.0s lua=182ms calls=514 procCpu=21.4s
-[Perf]   mode_farm_generic:61          74.1ms n=64    1158us/call
-[Perf]   hero_skills                    61.0ms n=51    1196us/call
-[Perf]   item_usage                     31.2ms n=51     612us/call
-[Perf]   mode_roam_generic:58           12.4ms n=33     376us/call
+[Perf] bot5 t=602s window=30.0s lua=0ms calls=9587 bots=5 tick=30.0/s procCpu=0.0s
+[Perf]   ability_calls                   0.0ms n=4509   0us/call
+[Perf]   item_calls                      0.0ms n=4509   0us/call
+[Perf]   ticks                           0.0ms n=4509   0us/call
+[Perf]   des_retreat                     0.0ms n=139    0us/call
+[Perf]   des_farm                        0.0ms n=131    0us/call
+[Perf]   thk_farm                        0.0ms n=63     0us/call
 ```
 
 | Field | Meaning |
 |---|---|
-| `botN` | player id of the bot that printed the block |
+| `botN` | player id used to label the block (see the caveat below, it is only a label) |
 | `t=` | game time in seconds |
 | `window=` | length of the measurement window |
-| `lua=` | CPU time accumulated inside the throttled callbacks during the window |
-| `calls=` | number of throttled callback executions in the window (exact) |
-| `procCpu=` | CPU seconds consumed by the whole Dota process during the window (client + server, all threads) |
-| per row | label, accumulated time, call count, average per call |
+| `bots=` | how many bots registered in this Lua state |
+| `tick=` | **derived server tick rate**: `ability_calls / (bots * window)`. 30/s means the server keeps its tick budget; lower means the server is over budget. This is the closest thing to SV available to bot Lua. |
+| `lua=` | time accumulated inside the throttled callbacks, always 0 here (`os.clock` does not exist in the bot sandbox) |
+| `calls=` | number of profiled callback executions in the window (exact) |
+| `procCpu=` | always 0 for the same reason |
+| per row | label, (always zero) time, call count, (always zero) average |
 
-Caveats:
+### Critical: the counters cover a whole team, not one bot
 
-- Dota 2 gives bot Lua no high resolution wall clock, so `os.clock()` (process
-  CPU time) is used. On Windows its resolution is about 1 ms, so sub-millisecond
-  callbacks are rounded. **`lua=` is an order-of-magnitude indicator, not a
-  precise number.** `calls=` is exact.
-- The client and the server share one process, so the measurement window also
-  collects CPU burned by other threads. Treat `lua=` as an upper bound.
-- `procCpu=` is the more robust number: it tells how many cores the Dota process
-  used on average (`procCpu / window`). On a 16 core CPU a value of 30 s per 30 s
-  window (1 core) is not saturation; a value of 120 s (4 cores) still is not, but
-  a single hot thread can still limit the frame rate.
+All bot scripts of one team run in one Lua state. `perf.lua` is `require`d once
+per state, so its counters are **sums over every bot of that team** (4-5 bots),
+while the `[Perf]` block is labelled with whichever bot happened to be current
+when the report fired. Two blocks with different `botN` at the same `t=` are the
+two team states.
 
-If the `lua=` total per bot is small (say well under 100 ms per 30 s window, i.e.
-under 0.3 % of one core) then bot Lua is **not** what is eating the frame time.
+Do not compare a counter against a per-bot expectation without dividing by
+`bots=`. This misreading produced a whole round of wrong conclusions: `n=192`
+looked like 6.4 recomputations per second against a 0.6 s interval, but it was
+192 per team, i.e. 1.28 per bot per second, which is exactly the configured
+0.60 s interval.
+
+Sanity checks that make the reading unambiguous:
+
+- `ability_calls` equals one engine invocation per bot per server tick, so
+  `ability_calls / (bots * window)` must come out at the server tick rate
+  (30/s for a default local lobby). If it does, the throttle and the counters
+  are trustworthy.
+- `des_<mode>` runs ~`bots * window / interval` times; for `interval = 1.0` and
+  5 bots that is 150 per window. Slightly less is normal (dead or respawning
+  bots skip the callback).
+- `thk_<mode>` is much lower than `bots * window / interval` because only the
+  selected modes are thinking at any moment.
+- The console log drops lines when the engine writes faster than it flushes, so
+  missing blocks are normal; each block is still internally consistent.
 
 To stop the reports, set `Perf.Profile = false`.
 
@@ -137,7 +153,15 @@ Checked during the second optimization round, all clean:
 - FretBots mode is **not** loaded by the bot scripts (only its matchup data is
   read at hero selection), so its `entity_hurt` / `entity_killed` listeners are
   not active.
-- No unbounded cache growth over game time:
+- Server tick rate stays at 30/s for whole matches (measured through
+  `tick=` in the `[Perf]` blocks, matches 9141103351 / 9142930258 / 9143013096),
+  including during large fights. A saturated bot Lua would show up here first:
+  the server would drop below 30 ticks per second.
+- Lua runtime errors: 38 in the first measured match, 0 after the guard fixes.
+- Throttle correctness: with the per-team divisor applied, every measured rate
+  matches its configured interval (`des_*`, `thk_*`, `item_usage`).
+
+No unbounded cache growth over game time:
   - `aba_defend` `pathEnemies_*` / `ancientEnemies_*` keys are purged on every
     refresh.
   - `global_cache.getCachedData` entries are purged every 30 s.
@@ -160,6 +184,20 @@ These are independent of the bot scripts and can dominate on a laptop:
 | Thermals | Sustained 40 minute sessions on a laptop: check CPU package temperature and clock frequency. |
 | Steam overlay / recording software | Adds client-side frame time. |
 | Render settings | In a local bot game the server thread competes with rendering; lowering shadows/effects can buy frames. |
+| Frame pacing vs peak FPS | Uncapped FPS that swings between 120 and 80 feels worse than a locked 60. `fps_max 60` (or the monitor refresh) usually removes the perceived stutter without changing the average frame time. |
+
+Client side evidence collected from the measured matches, independent of the
+scripts:
+
+- `[SceneSystem] Too many non-culled draws (... need 2822)` grows from 515 to
+  2822 through a match: the number of visible drawables keeps climbing, which is
+  a client render load signal.
+- `[WorldRenderer] CWorldRendererMgr::ServiceWorldRequests long frame: 10-57ms`
+  appears during map load.
+- `avg_ping_ms` 64-66 with `ping_deviation` ~22 in all three matches while packet
+  loss is 0 %: identical across games, so not a regression, but not a sign of a
+  saturated server either (see `tick=`).
+- `num_slow_frames` 2-7 per match.
 
 ---
 

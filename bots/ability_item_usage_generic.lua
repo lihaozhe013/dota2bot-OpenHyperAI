@@ -19,9 +19,8 @@ Customize.ThinkLess = Customize.Enable and Customize.ThinkLess or 1
 -- per-bot timestamp fields. The old field based throttle could be bypassed
 -- (observed in game: 6-8 recomputations per second instead of 1.7), and the
 -- closure cannot be reset by anything else.
-local nUsageCalls = math.floor(Perf.AbilityUsageInterval * Perf.IntervalScale * Perf.AssumedCallRate)
-local AbilityUsageReady = Perf.Gate(Perf.AbilityUsageInterval, nUsageCalls)
-local ItemUsageReady    = Perf.Gate(Perf.AbilityUsageInterval, nUsageCalls)
+local AbilityUsageReady = Perf.Gate(Perf.AbilityUsageInterval)
+local ItemUsageReady    = Perf.Gate(Perf.AbilityUsageInterval)
 local BuybackReady      = Perf.Gate(2.0)
 local CourierReady      = Perf.Gate(Perf.CourierInterval)
 local LevelUpReady      = Perf.Gate(Perf.LevelUpInterval)
@@ -34,6 +33,7 @@ do
 	if type(os) == 'table' and type(os.clock) == 'function' then sClock = 'yes' end
 	local nId = -1
 	pcall(function() nId = bot:GetPlayerID() end)
+	Perf.RegisterBot(nId)
 	print(string.format('[Perf] bot%d ability/item interval=%.2fs frameProcessTime=%s clock=%s debug=%s',
 		nId,
 		Perf.AbilityUsageInterval * Perf.IntervalScale,

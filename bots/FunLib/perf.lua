@@ -37,11 +37,11 @@ Perf.SlowDesireInterval = 2.50
 -- Minimum time between two Think() executions of the active mode.
 -- Actions (move/attack/cast orders) persist until replaced, so a lower rate only
 -- makes reactions later, not movement choppier.
-Perf.ThinkInterval = 0.50
+Perf.ThinkInterval = 0.30
 
 -- Minimum time between two recalculations of ability / item usage.
 -- Hero SkillsComplement runs dozens of native queries per invocation.
-Perf.AbilityUsageInterval = 1.20
+Perf.AbilityUsageInterval = 0.60
 
 -- Minimum time between two item purchase state machine steps.
 Perf.PurchaseInterval = 2.00
@@ -70,11 +70,6 @@ Perf.DisableWardMode = true
 
 -- Bots no longer walk to outposts. Outpost capture only grants XP.
 Perf.DisableOutpostMode = true
-
--- Measured engine invocation rate of the per-frame bot callbacks
--- (AbilityUsageThink / ItemUsageThink run once per client frame: 3599 calls in a
--- 30 s window = 120/s). Used to derive a hard call-count floor for Perf.Gate.
-Perf.AssumedCallRate = 120
 
 -- Spread callback schedules across the interval instead of aligning them.
 Perf.StaggerPhase = true
@@ -128,6 +123,19 @@ end
 --============================================================================
 -- Profiler implementation
 --============================================================================
+
+-- One Lua state hosts every bot of one team (measured: 4-5 bots per VM sharing
+-- one instance of this module). All counters below are therefore sums over that
+-- team, NOT per bot values. RegisterBot lets the report print the divisor and
+-- derive the server tick rate, which is the closest thing to SV available to
+-- bot Lua.
+Perf.nBots = 0
+Perf.tBots = {}
+function Perf.RegisterBot(nPlayerId)
+	if nPlayerId == nil or Perf.tBots[nPlayerId] then return end
+	Perf.tBots[nPlayerId] = true
+	Perf.nBots = Perf.nBots + 1
+end
 
 local bHasClock = (type(os) == 'table' and type(os.clock) == 'function')
 local tStat = {}
@@ -199,8 +207,18 @@ local function Report()
 	local nCalls = 0
 	for i = 1, #tKeys do nCalls = nCalls + tStat[tKeys[i]].n end
 
-	print(string.format('[Perf] bot%d t=%.0fs window=%.1fs lua=%.0fms calls=%d procCpu=%.1fs',
-		nBot, now, fWindow, fStatTotal * 1000, nCalls, fProcCpu))
+	-- ability_calls is the number of engine invocations of AbilityUsageThink,
+	-- which is exactly one per bot per server tick. Dividing it by the bots in
+	-- this VM and by the window gives the server tick rate: 30/s means the
+	-- server keeps its tick budget, anything lower means SV is over budget.
+	local sTick = '?'
+	local stCalls = tStat['ability_calls']
+	if stCalls ~= nil and Perf.nBots > 0 and fWindow > 0 then
+		sTick = string.format('%.1f/s', stCalls.n / (Perf.nBots * fWindow))
+	end
+
+	print(string.format('[Perf] bot%d t=%.0fs window=%.1fs lua=%.0fms calls=%d bots=%d tick=%s procCpu=%.1fs',
+		nBot, now, fWindow, fStatTotal * 1000, nCalls, Perf.nBots, sTick, fProcCpu))
 
 	for i = 1, #tKeys do
 		if i > 12 then break end
@@ -314,26 +332,16 @@ end
         ...
     end
 ]]
-function Perf.Gate(interval, nMinCalls)
+function Perf.Gate(interval)
 	local step = interval * Perf.IntervalScale
 	local phase = GetPhaseOffset(step)
 	local nextTime = nil
-	local nCalls = 0
-	if nMinCalls == nil then nMinCalls = 1 end
 
 	return function()
 		local now = DotaTime()
-		nCalls = nCalls + 1
-		if nextTime ~= nil then
-			if now < nextTime then return false end
-			-- Hard floor on the number of invocations: in game the time based
-			-- check alone let the ability/item usage gate open ~4x more often
-			-- than the configured interval (6.4/s instead of 1.7/s), which the
-			-- call counts prove but no clock anomaly explains. The count is
-			-- exact, so it is used as a second, independent limit.
-			if nCalls < nMinCalls then return false end
+		if nextTime ~= nil and now < nextTime then
+			return false
 		end
-		nCalls = 0
 		nextTime = now + step - phase
 		phase = 0
 		return true

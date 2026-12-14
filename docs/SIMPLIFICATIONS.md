@@ -59,10 +59,10 @@ disable.
 |---|---|---|---|
 | `Perf.DesireInterval` | 1.00 s | every tick | farm, roam, team roam, assemble, attack |
 | `Perf.SlowDesireInterval` | 2.50 s | every tick | push, defend, side/secret shop, roshan, rune, ward, outpost |
-| `Perf.ThinkInterval` | 0.50 s | every tick | mode `Think()` bodies |
+| `Perf.ThinkInterval` | 0.30 s | every tick | mode `Think()` bodies |
 | laning `Think` | 0.10 s | every tick | last-hit / deny timing |
 | retreat desire | 0.30 s | every tick | kept fastest, survival matters |
-| `Perf.AbilityUsageInterval` | 1.20 s | 0.20 s | `AbilityUsageThink`, `ItemUsageThink` (closure gate with a call-count floor, ignores `ThinkLess`) |
+| `Perf.AbilityUsageInterval` | 0.60 s | 0.20 s | `AbilityUsageThink`, `ItemUsageThink` (closure gate, ignores `ThinkLess`) |
 | `Perf.PurchaseInterval` | 2.00 s | every tick | `ItemPurchaseThink` |
 | `Perf.CourierInterval` | 3.00 s | 0.50 s | `CourierUsageThink` |
 | `Perf.LevelUpInterval` | 2.00 s | 1.00 s | `AbilityLevelUpThink` |
@@ -112,7 +112,7 @@ the base shop does not sell. They are only throttled.
 | File | Change |
 |---|---|
 | `item_purchase_generic.lua` | `ItemPurchaseThink` runs at 1 Hz through `Perf.Gate(Perf.PurchaseInterval)` instead of every tick. |
-| `ability_item_usage_generic.lua` | `AbilityUsageThink` / `ItemUsageThink` are limited by a closure gate (`Perf.Gate`) that combines a time check with a hard call-count floor, because the engine invokes both callbacks once per client frame (measured: 120/s) and the time check alone let them through 6.4 times per second instead of 1.7. `CourierUsageThink` 0.5 s → 3 s. `AbilityLevelUpThink` 1 s → 2 s. |
+| `ability_item_usage_generic.lua` | `AbilityUsageThink` / `ItemUsageThink` are limited by a closure gate (`Perf.Gate`) instead of the per-bot `lastAbilityFrameProcessTime` fields, which the old `frameProcessTime * (1 + ThinkLess)` formula made as short as 0.16 s. The engine invokes both callbacks once per bot per server tick, so a gate alone is enough; measured `item_usage` was 1.6 recomputations per bot per second against the configured 0.60 s. `CourierUsageThink` 0.5 s → 3 s. `AbilityLevelUpThink` 1 s → 2 s. |
 
 ---
 

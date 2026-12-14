@@ -218,7 +218,7 @@ if local_mode_laning_generic or (J.GetPosition(bot) == 1 and J.IsPosxHuman(5)) t
 		bot:Action_MoveToLocation(target_loc + RandomVector(50))
 	end
 
-	Think = Perf.Think(ThinkRaw, 0.40, 'thk_laning')
+	Think = Perf.Think(ThinkRaw, 0.20, 'thk_laning')
 end
 
 
