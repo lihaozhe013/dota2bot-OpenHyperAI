@@ -1063,10 +1063,11 @@ function ____exports.SetCachedVars(key, value)
     ____exports.GameStates.cachedVars[key .. "-Time"] = DotaTime()
 end
 function ____exports.GetCachedVars(key, withinTime)
-    if not ____exports.GameStates.cachedVars or not ____exports.GameStates.cachedVars[key] then
+    if not ____exports.GameStates.cachedVars or ____exports.GameStates.cachedVars[key] == nil then
         return nil
     end
-    if DotaTime() - ____exports.GameStates.cachedVars[key .. "-Time"] <= withinTime then
+    local cachedAt = ____exports.GameStates.cachedVars[key .. "-Time"]
+    if cachedAt ~= nil and DotaTime() - cachedAt <= withinTime then
         return ____exports.GameStates.cachedVars[key]
     end
     return nil
@@ -1102,23 +1103,35 @@ function ____exports.CountEnemyHeroesOnHighGround(team)
     for ____, t in ipairs(LEVEL_3_TOWERS) do
         local tw = GetTower(team, t)
         if ____exports.IsValidBuilding(tw) then
-            anchors[#anchors + 1] = tw
+            anchors[#anchors + 1] = tw:GetLocation()
         end
     end
     for ____, b in ipairs(BARRACKS) do
         local bb = GetBarracks(team, b)
         if ____exports.IsValidBuilding(bb) then
-            anchors[#anchors + 1] = bb
+            anchors[#anchors + 1] = bb:GetLocation()
         end
     end
     local maxSeen = 0
-    for ____, a in ipairs(anchors) do
-        local c = ____exports.CountEnemyHeroesNear(
-            a:GetLocation(),
-            1600
-        )
-        if c > maxSeen then
-            maxSeen = c
+    if #anchors > 0 then
+        local enemyLocs = {}
+        for ____, u in ipairs(GetUnitList(UnitType.EnemyHeroes)) do
+            if ____exports.IsValidHero(u) then
+                enemyLocs[#enemyLocs + 1] = u:GetLocation()
+            end
+        end
+        if #enemyLocs > 0 then
+            for ____, anchorLoc in ipairs(anchors) do
+                local c = 0
+                for ____, eLoc in ipairs(enemyLocs) do
+                    if ____exports.GetLocationToLocationDistance(eLoc, anchorLoc) <= 1600 then
+                        c = c + 1
+                    end
+                end
+                if c > maxSeen then
+                    maxSeen = c
+                end
+            end
         end
     end
     ____exports.SetCachedVars(cacheKey, maxSeen)
@@ -1375,10 +1388,25 @@ function ____exports.HasAnyEffect(unit, ...)
         function(____, effect) return unit:HasModifier(effect) end
     )
 end
+local bIsModeTurboCached = nil
 function ____exports.IsModeTurbo()
+    if bIsModeTurboCached ~= nil then
+        return bIsModeTurboCached
+    end
+    if GetGameMode() == 23 then
+        bIsModeTurboCached = true
+        return true
+    end
     for ____, u in ipairs(GetUnitList(UnitType.Allies)) do
-        if u and u:GetUnitName() == "npc_dota_courier" and u:GetCurrentMovementSpeed() == 1100 then
-            return true
+        if u and u:GetUnitName() == "npc_dota_courier" then
+            if u:GetCurrentMovementSpeed() == 1100 then
+                bIsModeTurboCached = true
+                return true
+            end
+            if DotaTime() > 0 then
+                bIsModeTurboCached = false
+            end
+            return false
         end
     end
     return false

@@ -1284,7 +1284,16 @@ function ConsiderHeroMoveOutsideFountain()
 	return false
 end
 
+local tChainFrostHeroes = {
+	'npc_dota_hero_lich',
+	'npc_dota_hero_rubick',
+	'npc_dota_hero_morphling',
+}
+
 function CanBeAffectedByChainFrost()
+	if not J.HasEnemyAnyHero(tChainFrostHeroes) then
+		return false
+	end
 	if bot:HasModifier("modifier_black_king_bar_immune") or bot:IsMagicImmune() then
 		return false
 	end

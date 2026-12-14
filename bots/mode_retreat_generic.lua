@@ -77,25 +77,27 @@ local function buildContext()
 
     for _, u in pairs(tHeroUnits) do
         if u ~= nil and not u:IsNull() then
-            local sName = u:GetUnitName()
-            if sName == 'npc_dota_hero_undying'
-                or sName == 'npc_dota_hero_warlock'
-                or sName == 'npc_dota_hero_phoenix'
-            then
-                bNeedSpecial = true
+            if not bNeedSpecial and not u.is_suspicious_illusion then
+                local sName = u:GetUnitName()
+                if sName == 'npc_dota_hero_undying'
+                    or sName == 'npc_dota_hero_warlock'
+                    or sName == 'npc_dota_hero_phoenix'
+                then
+                    bNeedSpecial = true
+                end
             end
 
             if J.IsValidHero(u)
                 and u:GetTeam() ~= TEAM_NEUTRAL
                 and u:GetTeam() ~= TEAM_NONE
+                and GetUnitToUnitDistance(bot, u) <= 1600
+                and ((not J.IsSuspiciousIllusion(u)) or u:HasModifier('modifier_arc_warden_tempest_double'))
+                and not J.IsMeepoClone(u)
                 and not u:HasModifier('modifier_necrolyte_reapers_scythe')
                 and not u:HasModifier('modifier_dazzle_nothl_projection_physical_body_debuff')
                 and not u:HasModifier('modifier_skeleton_king_reincarnation_scepter_active')
                 and not u:HasModifier('modifier_item_helm_of_the_undying_active')
                 and not u:HasModifier('modifier_teleporting')
-                and GetUnitToUnitDistance(bot, u) <= 1600
-                and ((not J.IsSuspiciousIllusion(u)) or u:HasModifier('modifier_arc_warden_tempest_double'))
-                and not J.IsMeepoClone(u)
             then
                 if GetTeam() == u:GetTeam() then
                     nAlly = nAlly + 1
@@ -512,6 +514,12 @@ function X.RetreatWhenTowerTargetedDesire()
     return 0
 end
 
+local tWarlockGolemHeroes = {
+    'npc_dota_hero_warlock',
+    'npc_dota_hero_rubick',
+    'npc_dota_hero_morphling',
+}
+
 local enemyPids = nil;
 function X.ShouldRun()
     if bot:HasModifier('modifier_medusa_stone_gaze_facing') 
@@ -719,7 +727,7 @@ function X.ShouldRun()
         end
 	end
 
-    if J.Utils.HasModifierContainsName(bot, "warlock_golem") then
+    if J.HasEnemyAnyHero(tWarlockGolemHeroes) and J.Utils.HasModifierContainsName(bot, "warlock_golem") then
         local nUnits = GetUnitList(UNIT_LIST_ENEMIES)
         for _, unit in pairs(nUnits) do
             if J.IsValid(unit)

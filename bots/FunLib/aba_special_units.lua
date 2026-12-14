@@ -7,6 +7,52 @@ local J = require(GetScriptDirectory()..'/FunLib/jmz_func')
 
 local targetUnit = nil
 
+local tSpecialSubstrings = {
+    'rattletrap_cog',
+    'juggernaut_healing_ward', 'roshans_banner', 'land_mine', 'ignis_fatuus',
+    'shadow_shaman_ward', 'invoker_forged_spirit', 'venomancer_plague_ward', 'clinkz_skeleton_archer',
+    'pugna_nether_ward',
+    'grimstroke_ink_creature', 'weaver_swarm', 'tidehunter_anchor',
+    'gyrocopter_homing_missile',
+    'zeus_cloud',
+    'lone_druid_bear', 'npc_dota_brewmaster',
+    'visage_familiar',
+    'lycan_wolf', 'eidolon', 'beastmaster_boar', 'beastmaster_greater_boar',
+    'furion_treant', 'broodmother_spiderling', 'skeleton_warrior',
+    'observer_wards', 'sentry_wards',
+    'phoenix_sun',
+    'tombstone',
+    'undying_zombie',
+    'warlock_golem',
+}
+
+local tUnitKindCache = {}
+local function ClassifyUnitName(unitName, unit)
+    local kind = tUnitKindCache[unitName]
+    if kind ~= nil then
+        return kind
+    end
+    if string.find(unitName, 'siege', 1, true) then
+        kind = 'siege'
+    else
+        for i = 1, #tSpecialSubstrings do
+            if string.find(unitName, tSpecialSubstrings[i], 1, true) then
+                kind = 'special'
+                break
+            end
+        end
+        if kind == nil then
+            if unit:IsHero() or unit:IsBuilding() then
+                kind = 'ignore'
+            else
+                kind = 'creep'
+            end
+        end
+    end
+    tUnitKindCache[unitName] = kind
+    return kind
+end
+
 function X.GetDesire(bot__)
     bot = bot__
 
@@ -14,43 +60,51 @@ function X.GetDesire(bot__)
         return 0
     end
 
-    local botHealth = bot:GetHealth()
-    local botHP = J.GetHP(bot)
-    local botLocation = bot:GetLocation()
-	local botAttackRange = bot:GetAttackRange()
-
-    local tAllyHeroes = J.GetAlliesNearLoc(bot:GetLocation(), 1600)
-	local tEnemyHeroes = J.GetEnemiesNearLoc(bot:GetLocation(), 1600)
-
-    local tAllyHeroes_all = bot:GetNearbyHeroes(1600, false, BOT_MODE_NONE)
-    local tEnemyHeroes_all = bot:GetNearbyHeroes(1600, true, BOT_MODE_NONE)
-
-	local botTarget = J.GetProperTarget(bot)
-    local botName = bot:GetUnitName()
-	local isClockwerkInTeam = false
-
-	for i = 1, #GetTeamPlayers( GetTeam() )
-	do
-		local allyHero = GetTeamMember(i)
-		if allyHero ~= nil and allyHero:GetUnitName() == 'npc_dota_hero_rattletrap'
-		then
-			isClockwerkInTeam = true
-			break
-		end
-	end
+    local botHealth, botHP, botLocation, botAttackRange, botTarget, botName
+    local tAllyHeroes, tEnemyHeroes, tAllyHeroes_all, tEnemyHeroes_all
+    local botAncientDist = nil
+    local bContextLoaded = false
+    local function EnsureContext()
+        if bContextLoaded then return end
+        bContextLoaded = true
+        botHealth = bot:GetHealth()
+        botHP = J.GetHP(bot)
+        botLocation = bot:GetLocation()
+        botAttackRange = bot:GetAttackRange()
+        tAllyHeroes = J.GetAlliesNearLoc(botLocation, 1600)
+        tEnemyHeroes = J.GetEnemiesNearLoc(botLocation, 1600)
+        tAllyHeroes_all = bot:GetNearbyHeroes(1600, false, BOT_MODE_NONE)
+        tEnemyHeroes_all = bot:GetNearbyHeroes(1600, true, BOT_MODE_NONE)
+        botTarget = J.GetProperTarget(bot)
+        botName = bot:GetUnitName()
+    end
 
 	for _, unit in pairs(GetUnitList(UNIT_LIST_ENEMIES))
 	do
-		if J.IsValid(unit)
-        and J.CanBeAttacked(unit)
-        and J.IsInRange(bot, unit, 1600)
-		then
-            targetUnit = unit
+		if unit ~= nil and not unit:IsNull() then
             local unitName = unit:GetUnitName()
-            local botAttackDamage = X.GetUnitAttackDamageWithinTime(bot, 8.0)
-            local unitHP = J.GetHP(unit)
-            local unitLocation = unit:GetLocation()
-            local withinAttackRange = GetUnitToUnitDistance(bot, unit) <= botAttackRange
+            local kind = ClassifyUnitName(unitName, unit)
+            if kind ~= 'ignore' and J.IsValid(unit) and J.IsInRange(bot, unit, 1600) then
+                local bCandidate = (kind == 'special')
+                if not bCandidate and kind == 'siege' then
+                    if botAncientDist == nil then
+                        botAncientDist = J.GetDistanceFromAncient(bot, false)
+                    end
+                    if botAncientDist < 3000 then
+                        bCandidate = true
+                    end
+                end
+                if not bCandidate then
+                    bCandidate = unit:HasModifier('modifier_dominated')
+                        or unit:HasModifier('modifier_chen_holy_persuasion')
+                end
+                if bCandidate and J.CanBeAttacked(unit) then
+                    EnsureContext()
+                    targetUnit = unit
+                    local botAttackDamage = 0
+                    local unitHP = J.GetHP(unit)
+                    local unitLocation = unit:GetLocation()
+                    local withinAttackRange = GetUnitToUnitDistance(bot, unit) <= botAttackRange
 
             if string.find(unitName, 'rattletrap_cog')
             then
@@ -366,8 +420,10 @@ function X.GetDesire(bot__)
                     end
                 end
             end
-		end
-	end
+                end
+            end
+        end
+    end
 
 	return BOT_ACTION_DESIRE_NONE
 end

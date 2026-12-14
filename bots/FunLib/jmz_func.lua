@@ -4586,19 +4586,44 @@ function J.GetClosestUnit(units)
 end
 
 function J.IsModeTurbo()
-	for _, u in pairs(GetUnitList(UNIT_LIST_ALLIES))
-	do
-		if u ~= nil
-		and u:GetUnitName() == 'npc_dota_courier'
-		then
-			if u:GetCurrentMovementSpeed() == 1100
-			then
-				return true
-			end
+	return J.Utils.IsModeTurbo()
+end
+
+local tEnemyHeroRoster = nil
+local function GetEnemyHeroRoster()
+	if GetGameMode() == 20 then
+		return nil
+	end
+	if tEnemyHeroRoster ~= nil then
+		return tEnemyHeroRoster
+	end
+	local players = GetTeamPlayers(GetOpposingTeam())
+	if #players == 0 then
+		return nil
+	end
+	local set = {}
+	for i = 1, #players do
+		local name = GetSelectedHeroName(players[i])
+		if name == nil or name == '' then
+			return nil
+		end
+		set[name] = true
+	end
+	tEnemyHeroRoster = set
+	return tEnemyHeroRoster
+end
+
+function J.HasEnemyAnyHero(tHeroNames)
+	local roster = GetEnemyHeroRoster()
+	if roster == nil then
+		return true
+	end
+	for i = 1, #tHeroNames do
+		if roster[tHeroNames[i]] then
+			return true
 		end
 	end
-
-    return false
+	return false
 end
 
 function J.IsCore(bot)
@@ -5532,28 +5557,32 @@ function J.HasInvisibilityOrItem( npcEnemy )
 
 end
 
+local tChainFrostHeroes = {
+	'npc_dota_hero_lich',
+	'npc_dota_hero_rubick',
+	'npc_dota_hero_morphling',
+}
+
 function J.HasEnemyIceSpireNearby(bot, nRange)
-	-- local cacheKey = 'HasEnemyIceSpireNearby'..tostring(bot:GetPlayerID())
-	-- local cache = J.Utils.GetCachedVars(cacheKey, 1)
-	-- if cache ~= nil then return cache end
+	if not J.HasEnemyAnyHero(tChainFrostHeroes) then
+		return false
+	end
 
 	-- should also consider neutral creeps etc. tba.
 	for _, enemy in pairs(GetUnitList(UNIT_LIST_ENEMIES)) do
         if J.IsValid(enemy)
 		and enemy:GetUnitName() == "npc_dota_lich_ice_spire"
 		and J.IsInRange(bot, enemy, nRange) then
-			-- J.Utils.SetCachedVars(cacheKey, true)
 			return enemy
 		end
 	end
-	-- J.Utils.SetCachedVars(cacheKey, false)
 	return false
 end
 
 function J.AnyAllyAffectedByChainFrost(bot, nRange)
-	-- local cacheKey = 'AnyAllyAffectedByChainFrost'..tostring(bot:GetPlayerID())
-	-- local cache = J.Utils.GetCachedVars(cacheKey, 0.15)
-	-- if cache ~= nil then return cache end
+	if not J.HasEnemyAnyHero(tChainFrostHeroes) then
+		return false
+	end
 
 	-- ally heroes, creeps, units.
 	for _, ally in pairs(GetUnitList(UNIT_LIST_ALLIES))
@@ -5562,11 +5591,9 @@ function J.AnyAllyAffectedByChainFrost(bot, nRange)
         and J.IsInRange(bot, ally, nRange)
 		and ally ~= bot
         and ally:HasModifier('modifier_lich_chainfrost_slow') then
-			-- J.Utils.SetCachedVars(cacheKey, true)
             return true
         end
     end
-	-- J.Utils.SetCachedVars(cacheKey, false)
 	return false
 end
 
@@ -5790,9 +5817,18 @@ function J.NumHumanBotPlayersInTeam()
 	return nHuman, nBot
 end
 
+local tAncientEnemyCache = {}
 function J.GetEnemiesAroundAncient(bot, nRadius)
 	if bot == nil then bot = GetBot() end
-	return J.GetEnemiesAroundLoc(GetAncient(bot:GetTeam()):GetLocation(), nRadius)
+	local r = nRadius or 2000
+	local now = DotaTime()
+	local entry = tAncientEnemyCache[r]
+	if entry ~= nil and now - entry.t < 0.5 then
+		return entry.v
+	end
+	local val = J.GetEnemiesAroundLoc(GetAncient(bot:GetTeam()):GetLocation(), r)
+	tAncientEnemyCache[r] = { t = now, v = val }
+	return val
 end
 function J.DoesUnitHaveTemporaryBuff(hUnit)
 	local sUnitName = hUnit:GetUnitName()
@@ -5853,8 +5889,8 @@ function J.GetEnemiesAroundLoc(vLoc, nRadius)
 				or unit:HasModifier('modifier_dominated') then
 					nUnitCount = nUnitCount + 1
 				end
-			elseif string.find(unit:GetUnitName(), 'spiderling') then nUnitCount = nUnitCount + 0.1
-			elseif string.find(unit:GetUnitName(), 'eidolon') then nUnitCount = nUnitCount + 0.3
+			elseif string.find(unitName, 'spiderling') then nUnitCount = nUnitCount + 0.1
+			elseif string.find(unitName, 'eidolon') then nUnitCount = nUnitCount + 0.3
 			elseif string.find(unitName, 'siege') and not string.find(unitName, 'upgraded') then
 				nUnitCount = nUnitCount + 0.6
 			elseif string.find(unitName, 'upgraded') then nUnitCount = nUnitCount + 1
@@ -5865,11 +5901,11 @@ function J.GetEnemiesAroundLoc(vLoc, nRadius)
 				else nUnitCount = nUnitCount + 1.5 end
 			elseif string.find(unitName, 'lone_druid_bear') then nUnitCount = nUnitCount + 3
 			elseif string.find(unitName, 'shadow_shaman_ward') then nUnitCount = nUnitCount + 2
-			elseif string.find(unit:GetUnitName(), "tombstone") then nUnitCount = nUnitCount + 2
+			elseif string.find(unitName, "tombstone") then nUnitCount = nUnitCount + 2
 			elseif J.IsSuspiciousIllusion(unit) then
 				if unit:HasModifier('modifier_arc_warden_tempest_double')
-					or string.find(unit:GetUnitName(), 'chaos_knight')
-					or string.find(unit:GetUnitName(), 'naga_siren') then nUnitCount = nUnitCount + 2 end
+					or string.find(unitName, 'chaos_knight')
+					or string.find(unitName, 'naga_siren') then nUnitCount = nUnitCount + 2 end
 			elseif not (string.find(unitName, 'observer_wards') or string.find(unitName, 'sentry_wards')) then nUnitCount = nUnitCount + 1 end
 			if J.GetLocationToLocationDistance(ancientLoc, vLoc) < 1600 then nUnitCount = nUnitCount + 2 end
 		end
