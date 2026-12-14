@@ -43,6 +43,46 @@ Consequences now baked into the tree:
   measurement itself to add some hitching; that is the thing being measured.
 - Do not ship `-condebug` in the launch options of normal play.
 
+### Follow-up optimization pass (post-`-condebug` residual hitch + Phantom Lancer)
+
+After removing `-condebug`, normal matches improved substantially, while a
+residual micro-stutter remained and a match with a human **Phantom Lancer**
+dropped below 60 FPS (compared to smooth PL matches on ranked servers). Code
+inspection uncovered four real script causes and fixed all of them:
+
+1. **Per-team phase collision bug in `perf.lua`**: `local nPhase = nil` was a
+   module-level singleton shared by all 4-5 bots in a team Lua VM, so every bot
+   on a team inherited the first bot's phase and recomputed on the same tick.
+   Now tracked per `GetPlayerID()`, plus a golden-ratio sub-phase per wrapper so
+   modes and ability/item gates do not collide on one tick either.
+2. **`Utils.GetCachedVars` false-miss bug + map-wide scans**: `not cachedVars[key]`
+   missed the cache whenever a boolean helper (`J.WeAreStronger`,
+   `IsTeamPushingSecondTierOrHighGround`) returned `false`. Fixed to check `== nil`,
+   cached `IsModeTurbo()` and `GetEnemiesAroundAncient()`, guarded Lich Chain
+   Frost and Warlock golem scans by enemy hero roster, memoized unit-name
+   classification in `aba_special_units.lua`, and scanned `UNIT_LIST_ENEMY_HEROES`
+   once in `CountEnemyHeroesOnHighGround`.
+3. **Phantom Lancer illusion amplification**: `J.IsSuspiciousIllusion` previously
+   cached `false` permanently if checked while unseen (e.g., fog/Doppelganger),
+   causing bots to run full hero targeting and `HasForbiddenModifier` (`GetNearbyHeroes`)
+   on illusions. Fixed the unseen-cache bug, moved `IsSuspiciousIllusion` ahead of
+   `IsMagicImmune`/`IsInvulnerable`, moved `GetNearbyHeroes` behind undead-modifier
+   checks in `HasForbiddenModifier`, dropped dead `GetHealthMultiplier()` on illusions
+   in `WeAreStronger`, prevented illusions falling through into creep branches in
+   `aba_defend`, and pre-filtered illusions in `override_generic/mode_attack_generic.lua`.
+4. **Hot overrides, pre-gate checks, and minion memory**: `GetUnitToUnitDistance`
+   now guards `IsNull()` without allocating a `Vector` via `GetLocation()`;
+   `GetHealth`/`GetMaxHealth`/`GetMana`/`GetMaxMana` skip `GetUnitName()` after
+   game start when Medusa/Huskar/Morphling are absent; `ability_item_usage_generic`
+   checks `Perf.Gate` before `RefreshBotHandle()`/`IsInvulnerable()`/`IsIllusion()`
+   when `Perf.Profile` is false; `bot_generic.lua` returns early before loading
+   `BotLib` and `aba_minion.lua` when `Perf.DisableMinionThink` is true.
+
+Note: the stock Valve bot control test (`Rename-Item bots bots_ours`) and
+dedicated-server lobby check in Section 8 remain valuable if any subtle hitch
+persists after these fixes, because Local Host still lacks the 100-200 ms
+client interpolation buffer of official servers.
+
 ---
 
 ## 1. What the user wants

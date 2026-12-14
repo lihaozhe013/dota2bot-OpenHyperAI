@@ -48,10 +48,13 @@ offset.
 
 ### 3.1 Phase staggering
 
-Each bot offsets its schedule by `playerID / 10` of the interval. Without it all
-ten bots recompute on the same tick, producing a periodic spike; with it the
-same work is spread evenly over the interval. Set `Perf.StaggerPhase = false` to
-disable.
+Each bot offsets its schedule by `playerID / 10` of the interval plus a
+deterministic golden-ratio sub-phase per registered callback wrapper (`tBotSeq`).
+Because all bots on a team share one Lua VM, computing the offset per bot ID
+instead of caching one module-level phase prevents teammates from firing on the
+same tick, and the per-wrapper sub-phase spreads a single bot's ~20 mode
+desires, ability usage and item usage across the interval. Set
+`Perf.StaggerPhase = false` to disable.
 
 ### 3.2 Intervals
 
@@ -73,7 +76,7 @@ disable.
 
 | Knob | Default | Effect when enabled |
 |---|---|---|
-| `Perf.DisableMinionThink` | `true` | Summons and illusions use the engine default minion AI. No Lua callback per unit. |
+| `Perf.DisableMinionThink` | `true` | Summons and illusions use the engine default minion AI. `bot_generic.lua` returns early before loading `BotLib` or `aba_minion.lua`. |
 | `Perf.DisableWardMode` | `true` | Ward mode never activates; `FunLib/aba_ward_utility.lua` is never loaded. Supports stop placing wards. |
 | `Perf.DisableOutpostMode` | `true` | Outpost capture is skipped (it only grants XP). |
 
@@ -107,12 +110,12 @@ the base shop does not sell. They are only throttled.
 
 ---
 
-## 5. Item system
+## 5. Item and ability callbacks
 
 | File | Change |
 |---|---|
-| `item_purchase_generic.lua` | `ItemPurchaseThink` runs at 1 Hz through `Perf.Gate(Perf.PurchaseInterval)` instead of every tick. |
-| `ability_item_usage_generic.lua` | `AbilityUsageThink` / `ItemUsageThink` are limited by a closure gate (`Perf.Gate`) instead of the per-bot `lastAbilityFrameProcessTime` fields, which the old `frameProcessTime * (1 + ThinkLess)` formula made as short as 0.16 s. The engine invokes both callbacks once per bot per server tick, so a gate alone is enough; measured `item_usage` was 1.6 recomputations per bot per second against the configured 0.60 s. `CourierUsageThink` 0.5 s → 3 s. `AbilityLevelUpThink` 1 s → 2 s. |
+| `item_purchase_generic.lua` | `ItemPurchaseThink` runs at 0.5 Hz (`Perf.PurchaseInterval = 2.00` s) through `Perf.Gate(Perf.PurchaseInterval)` instead of every tick. |
+| `ability_item_usage_generic.lua` | `AbilityUsageThink` / `ItemUsageThink` are limited by closure gates (`Perf.Gate`) instead of the per-bot `lastAbilityFrameProcessTime` fields, and `Perf.Gate` runs before `RefreshBotHandle()` / `IsInvulnerable()` / `IsIllusion()` when `Perf.Profile` is false so gated ticks cost no extra native calls. `CourierUsageThink` 0.5 s → 3 s. `AbilityLevelUpThink` 1 s → 2 s. |
 
 ---
 
@@ -149,23 +152,33 @@ Revert: `Customize.NoMultiUnitHeroes = false`.
 |---|---|
 | `HasModifier` | Wrapper removed entirely. It added a `CanBeSeen()` call to the most frequently called method of the whole code base. |
 | `GetUnitName` | Lone Druid bear name fixup is memoized in a table keyed by the raw name instead of running `string.find` on every call. |
+| `GetUnitToUnitDistance` | Null-handle guard checks `unit1:IsNull()` / `unit2:IsNull()` directly instead of calling `unit2:GetLocation()` and allocating a temporary `Vector` on every distance query. |
+| `GetHealth` / `GetMaxHealth` / `GetMana` / `GetMaxMana` | Special-case `GetUnitName()` checks for Medusa (Mana Shield EHP) and Huskar (zero mana) are skipped after game start when neither hero (nor Morphling) is in the match (in non-ARDM modes). |
 | `IsMagicImmune` | Probes 4 immunity sources instead of 11 modifier names (still includes the original engine check and BKB). |
 | `GetNearbyHeroes` | `CanBeSeen()` guard removed: it cost one native call per query and returned `nil` while the bot was invisible, which made callers that index the result raise a runtime error. The engine already filters by vision. |
 
-Not changed on purpose: `GetLocation`, `IsInvulnerable`, `GetHealth`,
-`IsIllusion`, `GetAttackTarget`, `GetAttackRange` guards. They protect against
-engine quirks (nil locations, invisible-unit health) and are worth their cost.
+Not changed on purpose: `GetLocation`, `IsInvulnerable`, `GetHealth` (unseen
+fallback), `IsIllusion`, `GetAttackTarget`, `GetAttackRange` guards. They protect
+against engine quirks (nil locations, invisible-unit health) and are worth their
+cost.
 
 ---
 
-## 8. Core helpers (`bots/FunLib/jmz_func.lua`)
+## 8. Core helpers (`bots/FunLib/jmz_func.lua`, `utils.lua`, `aba_special_units.lua`)
 
 | Function | Change |
 |---|---|
 | `J.GetNearbyHeroes` | The Tempest Double modifier check is hoisted out of the per-hero loop (it was re-queried for every hero in range), hero validation is inlined to avoid double validation through `IsMeepoClone`, and results are appended by index instead of `table.insert`. |
 | `J.IsMeepoClone` | Checks the unit name first, so the common non-Meepo case costs one native call instead of six. |
 | `J.CheckLoneDruid` | Cached for 2 s, only Lone Druid units run the illusion scan (previously every unit on the map did), and `mode_farm` calls it after its cheap early exits. |
-| `J.WeAreStronger` | Iterates the allied + enemy hero lists instead of every unit on the map. It filtered with `J.IsValidHero` anyway, so behaviour is unchanged. |
+| `J.WeAreStronger` | Iterates the allied + enemy hero lists instead of every unit on the map, skips `GetHealthMultiplier()` for illusions (which used `fMul_Illusion` anyway), and avoids redundant validity/name re-checks in `GetUnitAttackDamage`. |
+| `J.IsSuspiciousIllusion` / `CanCast*` / `HasForbiddenModifier` | `IsSuspiciousIllusion` no longer caches `false` while a unit is unseen (preventing fog-spawned illusions from staying flagged as real heroes); `CanCast*` checks `IsSuspiciousIllusion` before `IsMagicImmune`/`IsInvulnerable`; `HasForbiddenModifier` checks undead modifiers before scanning nearby heroes. |
+| `J.GetEnemyList` / `J.GetAllyList` / `J.GetEnemiesNearLoc` | Filter out cached illusions before distance/clone checks, memoize `IsIllusion()` on allied handles, and append by index. |
+| `J.IsModeTurbo` / `Utils.IsModeTurbo` | Memoizes Turbo detection (`GetGameMode() == 23` or courier speed `1100`) instead of scanning `UNIT_LIST_ALLIES` on every call. |
+| `J.GetEnemiesAroundAncient` | Caches ancient enemy count for 0.5 s per radius; `J.GetEnemiesAroundLoc` reuses `unit:GetUnitName()`. |
+| `Utils.GetCachedVars` / `CountEnemyHeroesOnHighGround` | Fixes `not cachedVars[key]` treating cached `false` as a cache miss (`== nil`); `CountEnemyHeroesOnHighGround` fetches `UNIT_LIST_ENEMY_HEROES` once per call instead of up to 9 times. |
+| Hero-gated map scans | Lich Chain Frost checks (`mode_roam_generic`, `HasEnemyIceSpireNearby`, `AnyAllyAffectedByChainFrost`) and Warlock golem debuff scan (`mode_retreat_generic`) are skipped when the relevant heroes (or Rubick/Morphling) are absent in non-ARDM matches. |
+| `aba_special_units` / `aba_defend` / `aba_push` / `global_cache` / `override_generic/mode_attack_generic` | `aba_special_units` memoizes unit-name classification and lazy-loads hero context; `aba_defend`/`aba_push`/`global_cache` share `J.GetValidEnemyHeroes()` / `J.GetEnemyCreeps()` and prevent illusions from falling through into creep/modifier branches; `mode_attack_generic` pre-filters illusions once outside its nested hero loops. |
 
 ---
 
