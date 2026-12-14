@@ -8404,13 +8404,28 @@ local function UseGlyph()
 
 end
 
+local function IsBotInactive()
+	return RefreshBotHandle()
+		or bot:IsInvulnerable()
+		or not bot:IsHero()
+		or not bot:IsAlive()
+		or not string.find(botName, "hero")
+		or bot:IsIllusion()
+end
+
 function ItemUsageThink()
-	if RefreshBotHandle() then return end
-	if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return end
-	if Perf.Profile then Perf.Count('item_calls') end
+	if not Perf.Profile then
+		if not ItemUsageReady() or IsBotInactive() then return end
+		if not J.IsNoItemIllution(bot) then
+			ItemUsageComplement()
+		end
+		return
+	end
+	if IsBotInactive() then return end
+	Perf.Count('item_calls')
 	if not ItemUsageReady() then return end
 	if not J.IsNoItemIllution(bot) then
-		if Perf.Profile then Perf.Run('item_usage', ItemUsageComplement) else ItemUsageComplement() end
+		Perf.Run('item_usage', ItemUsageComplement)
 	end
 end
 
@@ -8420,36 +8435,40 @@ end
 local fLastTickTime = nil
 
 function AbilityUsageThink()
-	if RefreshBotHandle() then return end
-	if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return end
-	if Perf.Profile then
-		local fNow = DotaTime()
-		if fLastTickTime ~= nil then Perf.Jitter(fNow - fLastTickTime) end
-		fLastTickTime = fNow
-		Perf.Count('ability_calls')
+	if not Perf.Profile then
+		if not AbilityUsageReady() or IsBotInactive() then return end
+		if BotBuild ~= nil and not J.IsNoAbilityIllution(bot) then
+			BotBuild.SkillsComplement()
+		end
+		return
 	end
+	if IsBotInactive() then return end
+	local fNow = DotaTime()
+	if fLastTickTime ~= nil then Perf.Jitter(fNow - fLastTickTime) end
+	fLastTickTime = fNow
+	Perf.Count('ability_calls')
 	if not AbilityUsageReady() then return end
 	if BotBuild ~= nil and not J.IsNoAbilityIllution(bot) then
-		if Perf.Profile then Perf.Run('hero_skills', BotBuild.SkillsComplement) else BotBuild.SkillsComplement() end
+		Perf.Run('hero_skills', BotBuild.SkillsComplement)
 	end
 end
 
 function BuybackUsageThink()
-	if RefreshBotHandle() then return end
 	if not BuybackReady() then return end
+	if RefreshBotHandle() then return end
 	if not bot:IsIllusion() then BuybackUsageComplement() end
 	if not bot:IsIllusion() then UseGlyph() end
 end
 
 function CourierUsageThink()
-	if RefreshBotHandle() then return end
 	if not CourierReady() then return end
+	if RefreshBotHandle() then return end
 	if not bot:IsIllusion() then CourierUsageComplement() end
 end
 
 function AbilityLevelUpThink()
-	if RefreshBotHandle() then return end
 	if not LevelUpReady() then return end
+	if RefreshBotHandle() then return end
 	if not bot:IsIllusion() then AbilityLevelUpComplement() end
 end
 

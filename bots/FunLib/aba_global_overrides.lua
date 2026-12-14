@@ -92,16 +92,14 @@ end
 
 local original_GetUnitToUnitDistance = GetUnitToUnitDistance
 function GetUnitToUnitDistance(unit1, unit2)
-	if not unit1 then
+	if not unit1 or unit1:IsNull() then
 		print("[Error] GetUnitToUnitDistance called with invalid unit 1")
 		print("Stack Trace:", debug.traceback())
 		return 1000
 	end
-	if unit2 == nil or unit2:GetLocation() == nil then
-		if unit1 then
-			print("[Error] GetUnitToUnitDistance called with invalid unit 2, the unit 1 is: " .. unit1:GetUnitName())
-			print("Stack Trace:", debug.traceback())
-		end
+	if unit2 == nil or unit2:IsNull() then
+		print("[Error] GetUnitToUnitDistance called with invalid unit 2, the unit 1 is: " .. unit1:GetUnitName())
+		print("Stack Trace:", debug.traceback())
 		return 1000
 	end
 	return original_GetUnitToUnitDistance(unit1, unit2)
@@ -404,6 +402,41 @@ function CDOTA_Bot_Script:GetUnitToLocationDistance(unit, location)
     return originalGetUnitToLocationDistance(self, unit, location)
 end
 
+local bHeroOverridesResolved = false
+local bHasMedusaInMatch = true
+local bHasHuskarInMatch = true
+
+local function ResolveSpecialHeroOverrides()
+	if bHeroOverridesResolved or GetGameMode() == 20 or DotaTime() < 0 then
+		return
+	end
+	local bMedusa, bHuskar = false, false
+	local tTeams = { TEAM_RADIANT, TEAM_DIRE }
+	for t = 1, 2 do
+		local players = orig_GetTeamPlayers(tTeams[t])
+		if players == nil or #players == 0 then
+			return
+		end
+		for i = 1, #players do
+			local name = GetSelectedHeroName(players[i])
+			if name == nil or name == '' then
+				return
+			end
+			if name == 'npc_dota_hero_medusa' then
+				bMedusa = true
+			elseif name == 'npc_dota_hero_huskar' then
+				bHuskar = true
+			elseif name == 'npc_dota_hero_morphling' then
+				bMedusa = true
+				bHuskar = true
+			end
+		end
+	end
+	bHasMedusaInMatch = bMedusa
+	bHasHuskarInMatch = bHuskar
+	bHeroOverridesResolved = true
+end
+
 local original_GetHealth = CDOTA_Bot_Script.GetHealth
 function CDOTA_Bot_Script:GetHealth()
     if self == nil or not self:CanBeSeen() then
@@ -411,7 +444,8 @@ function CDOTA_Bot_Script:GetHealth()
 	end
 
 	local nCurHealth = original_GetHealth(self)
-    if self ~= nil and self:GetUnitName() == 'npc_dota_hero_medusa' and nCurHealth > 0
+	if not bHeroOverridesResolved then ResolveSpecialHeroOverrides() end
+    if bHasMedusaInMatch and nCurHealth > 0 and self:GetUnitName() == 'npc_dota_hero_medusa'
     then
 		local mana = self:GetMana()
 		-- Assuming max level Mana Shield (95% absorption and 2.5 damage absorbed per point of mana)
@@ -428,7 +462,8 @@ end
 
 local originalGetMaxHealth = CDOTA_Bot_Script.GetMaxHealth
 function CDOTA_Bot_Script:GetMaxHealth()
-    if self ~= nil and self:GetUnitName() == 'npc_dota_hero_medusa'
+	if not bHeroOverridesResolved then ResolveSpecialHeroOverrides() end
+    if bHasMedusaInMatch and self ~= nil and self:GetUnitName() == 'npc_dota_hero_medusa'
     then
 		-- Assuming max level Mana Shield (95% absorption and 2.5 damage absorbed per point of mana)
 		local manaAbsorptionRate = 0.95
@@ -449,7 +484,8 @@ end
 
 local originalGetMana = CDOTA_Bot_Script.GetMana
 function CDOTA_Bot_Script:GetMana()
-    if self ~= nil and (self:GetUnitName() == 'npc_dota_hero_huskar')
+	if not bHeroOverridesResolved then ResolveSpecialHeroOverrides() end
+    if bHasHuskarInMatch and self ~= nil and (self:GetUnitName() == 'npc_dota_hero_huskar')
     then
         return 0
     end
@@ -457,7 +493,8 @@ function CDOTA_Bot_Script:GetMana()
 end
 local originalGetMaxMana = CDOTA_Bot_Script.GetMaxMana
 function CDOTA_Bot_Script:GetMaxMana()
-    if self ~= nil and (self:GetUnitName() == 'npc_dota_hero_huskar')
+	if not bHeroOverridesResolved then ResolveSpecialHeroOverrides() end
+    if bHasHuskarInMatch and self ~= nil and (self:GetUnitName() == 'npc_dota_hero_huskar')
     then
         return 0
     end
