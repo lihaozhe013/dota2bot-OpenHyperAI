@@ -6,6 +6,45 @@ without re-reading anything else. Read this whole file first, then
 
 ---
 
+## 0. STATUS (read first)
+
+**The stutter is most likely solved, and it was not the bot scripts.**
+
+The user was asked to launch with `-console -condebug` for measurement. That
+flag mirrors **every** console line to disk synchronously, and a bot game
+produces thousands of them (measured: 4746 lines during one 23 minute match, of
+which 1222 were our own `[Perf]` output). After three measured matches that all
+stuttered, the user removed `-condebug` (current launch options:
+`-novid -perfectworld -console`) and launched a fresh session at 21:07; that run
+felt "much better".
+
+Timeline that supports this reading:
+
+| Time | Event |
+|---|---|
+| 20:28-20:51 | match `9143013096` with `-condebug` and the buggy build -> stutter reported |
+| 20:58 / 21:05 | commits that remove the call-count floor and add the jitter meter |
+| 21:07 | Dota relaunched **without `-condebug`** -> "much better" |
+| - | **no log file exists for that session**, which confirms `-condebug` was off |
+
+Caveat to keep honest: two things changed at once (flag off, and the build that
+removes the 5 second ability-recompute bug). The build change *adds* work
+(ability usage went from about one recompute per 5 s back to 0.6 s per bot), so
+it cannot explain a smoother game; the flag is the plausible cause.
+
+To prove it in one game, deliberately re-add `-condebug` (and set
+`Perf.Profile = true`) for a single match: if the lurch returns, it is proven.
+
+Consequences now baked into the tree:
+
+- `Perf.Profile = false` by default. Printing is only for measurement games.
+- Measurement recipe: add `-condebug` **temporarily**, set `Perf.Profile = true`,
+  play, read `console.<match_id>.log`, then remove both again. Expect the
+  measurement itself to add some hitching; that is the thing being measured.
+- Do not ship `-condebug` in the launch options of normal play.
+
+---
+
 ## 1. What the user wants
 
 Turn `dota2bot-OpenHyperAI` into a very cheap bot script set so that a **local

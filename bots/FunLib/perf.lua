@@ -90,7 +90,10 @@ Perf.IntervalScale = 1
 -- so os.clock() (process CPU time) is used. The client and the server share one
 -- process, so a measurement window also collects CPU burned by other threads.
 -- Treat the reported total as an UPPER BOUND; the call counts are exact.
-Perf.Profile = true
+-- Left off for normal play: printing costs console work, and with -condebug on
+-- every printed line also hits the disk. Set it to true (and launch with
+-- -condebug) only for a dedicated measurement game.
+Perf.Profile = false
 Perf.ProfileReportEvery = 30
 
 --============================================================================

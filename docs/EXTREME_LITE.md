@@ -139,3 +139,18 @@ The complete list of behavioural changes is in
 bottleneck at all, follow [PERF_MEASURE.md](PERF_MEASURE.md).
 
 If bots feel too passive, move the intervals back down in small steps.
+
+---
+
+## Do not launch with `-condebug`
+
+`-console` is fine and is what lets you open the console. **`-condebug` is not**:
+it mirrors every console line to disk synchronously, and a bot game generates
+thousands of them (one measured match produced 4746 lines in 23 minutes). In a
+local hosted lobby the server tick and the client render thread share one
+process, so those writes show up as periodic hitches that feel like the server
+lurching.
+
+Only add `-condebug` when you deliberately want a measurement game, and remove it
+afterwards. Re-enable `Perf.Profile` in `bots/FunLib/perf.lua` for those matches
+too, and set it back to `false` for normal play.
