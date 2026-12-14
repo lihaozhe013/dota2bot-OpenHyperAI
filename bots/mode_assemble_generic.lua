@@ -48,7 +48,7 @@ local function GetDesireRaw()
 	return BOT_MODE_DESIRE_NONE
 end
 
-GetDesire = Perf.Desire(GetDesireRaw, Perf.DesireInterval)
+GetDesire = Perf.Desire(GetDesireRaw, Perf.DesireInterval, 'des_assemble')
 
 function OnEnd()
 	assembleLoc = nil
@@ -68,4 +68,4 @@ local function ThinkRaw()
 	bot:Action_MoveToLocation(assembleLoc)
 end
 
-Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)
+Think = Perf.Think(ThinkRaw, Perf.ThinkInterval, 'thk_assemble')

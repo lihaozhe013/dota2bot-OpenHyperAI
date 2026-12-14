@@ -65,7 +65,7 @@ local function GetDesireRaw()
 	return res
 end
 
-GetDesire = Perf.Desire(GetDesireRaw, Perf.DesireInterval)
+GetDesire = Perf.Desire(GetDesireRaw, Perf.DesireInterval, 'des_farm')
 
 function GetDesireHelper()
 	-- Utils.PrintPings(0.15)
@@ -733,7 +733,7 @@ local function ThinkRaw()
 	return;
 end
 
-Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)
+Think = Perf.Think(ThinkRaw, Perf.ThinkInterval, 'thk_farm')
 
 function X.IsNearLaneFront( bot )
 	local testDist = 1600;

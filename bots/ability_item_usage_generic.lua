@@ -19,8 +19,9 @@ Customize.ThinkLess = Customize.Enable and Customize.ThinkLess or 1
 -- per-bot timestamp fields. The old field based throttle could be bypassed
 -- (observed in game: 6-8 recomputations per second instead of 1.7), and the
 -- closure cannot be reset by anything else.
-local AbilityUsageReady = Perf.Gate(Perf.AbilityUsageInterval)
-local ItemUsageReady    = Perf.Gate(Perf.AbilityUsageInterval)
+local nUsageCalls = math.floor(Perf.AbilityUsageInterval * Perf.IntervalScale * Perf.AssumedCallRate)
+local AbilityUsageReady = Perf.Gate(Perf.AbilityUsageInterval, nUsageCalls)
+local ItemUsageReady    = Perf.Gate(Perf.AbilityUsageInterval, nUsageCalls)
 local BuybackReady      = Perf.Gate(2.0)
 local CourierReady      = Perf.Gate(Perf.CourierInterval)
 local LevelUpReady      = Perf.Gate(Perf.LevelUpInterval)

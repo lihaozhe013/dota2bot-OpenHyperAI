@@ -229,7 +229,7 @@ local function GetDesireRaw()
 	return BOT_MODE_DESIRE_NONE
 end
 
-GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval)
+GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval, 'des_rune')
 
 --------------------------------------------------------------------
 -- OnStart / OnEnd
@@ -425,7 +425,7 @@ local function ThinkRaw()
 	end
 end
 
-Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)
+Think = Perf.Think(ThinkRaw, Perf.ThinkInterval, 'thk_rune')
 
 --------------------------------------------------------------------
 -- InitRune  (from reference — stores rune state on bot handle)

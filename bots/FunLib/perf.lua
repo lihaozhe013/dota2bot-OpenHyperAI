@@ -28,26 +28,26 @@ local Perf = {}
 --============================================================================
 
 -- Recompute interval of a normal mode desire (farm, roam, laning, team roam).
-Perf.DesireInterval = 0.50
+Perf.DesireInterval = 1.00
 
 -- Recompute interval of modes whose desire is expensive and not urgent:
 -- push, defend, shop, roshan, outpost, rune.
-Perf.SlowDesireInterval = 0.90
+Perf.SlowDesireInterval = 2.50
 
 -- Minimum time between two Think() executions of the active mode.
 -- Actions (move/attack/cast orders) persist until replaced, so a lower rate only
 -- makes reactions later, not movement choppier.
-Perf.ThinkInterval = 0.25
+Perf.ThinkInterval = 0.50
 
 -- Minimum time between two recalculations of ability / item usage.
 -- Hero SkillsComplement runs dozens of native queries per invocation.
-Perf.AbilityUsageInterval = 0.60
+Perf.AbilityUsageInterval = 1.20
 
 -- Minimum time between two item purchase state machine steps.
-Perf.PurchaseInterval = 1.00
+Perf.PurchaseInterval = 2.00
 
 -- Courier management and ability level up are not time critical at all.
-Perf.CourierInterval = 2.00
+Perf.CourierInterval = 3.00
 Perf.LevelUpInterval = 2.00
 
 -- Minimum time between two minion AI executions (only used when
@@ -70,6 +70,11 @@ Perf.DisableWardMode = true
 
 -- Bots no longer walk to outposts. Outpost capture only grants XP.
 Perf.DisableOutpostMode = true
+
+-- Measured engine invocation rate of the per-frame bot callbacks
+-- (AbilityUsageThink / ItemUsageThink run once per client frame: 3599 calls in a
+-- 30 s window = 120/s). Used to derive a hard call-count floor for Perf.Gate.
+Perf.AssumedCallRate = 120
 
 -- Spread callback schedules across the interval instead of aligning them.
 Perf.StaggerPhase = true
@@ -187,7 +192,9 @@ local function Report()
 
 	local tKeys = {}
 	for k in pairs(tStat) do tKeys[#tKeys + 1] = k end
-	table.sort(tKeys, function(a, b) return tStat[a].t > tStat[b].t end)
+	-- Sort by call count: os.clock is not available to bot Lua, so time is
+	-- always zero and the call count is the only real signal.
+	table.sort(tKeys, function(a, b) return tStat[a].n > tStat[b].n end)
 
 	local nCalls = 0
 	for i = 1, #tKeys do nCalls = nCalls + tStat[tKeys[i]].n end
@@ -196,7 +203,7 @@ local function Report()
 		nBot, now, fWindow, fStatTotal * 1000, nCalls, fProcCpu))
 
 	for i = 1, #tKeys do
-		if i > 8 then break end
+		if i > 12 then break end
 		local st = tStat[tKeys[i]]
 		print(string.format('[Perf]   %-32s %7.1fms n=%-6d %.0fus/call',
 			tKeys[i], st.t * 1000, st.n, (st.n > 0) and (st.t * 1000000 / st.n) or 0))
@@ -246,12 +253,12 @@ end
     local function GetDesireRaw() ... end
     GetDesire = Perf.Desire(GetDesireRaw)
 ]]
-function Perf.Desire(fn, interval)
+function Perf.Desire(fn, interval, sLabel)
 	local step = (interval or Perf.DesireInterval) * Perf.IntervalScale
 	local phase = GetPhaseOffset(step)
 	local nextTime = nil
 	local lastValue = nil
-	local label = nil
+	local label = sLabel
 
 	return function()
 		local now = DotaTime()
@@ -275,11 +282,11 @@ end
 --[[
     Wraps a Think function into a time-throttled one.
 ]]
-function Perf.Think(fn, interval)
+function Perf.Think(fn, interval, sLabel)
 	local step = (interval or Perf.ThinkInterval) * Perf.IntervalScale
 	local phase = GetPhaseOffset(step)
 	local nextTime = nil
-	local label = nil
+	local label = sLabel
 
 	return function()
 		local now = DotaTime()
@@ -307,16 +314,26 @@ end
         ...
     end
 ]]
-function Perf.Gate(interval)
+function Perf.Gate(interval, nMinCalls)
 	local step = interval * Perf.IntervalScale
 	local phase = GetPhaseOffset(step)
 	local nextTime = nil
+	local nCalls = 0
+	if nMinCalls == nil then nMinCalls = 1 end
 
 	return function()
 		local now = DotaTime()
-		if nextTime ~= nil and now < nextTime then
-			return false
+		nCalls = nCalls + 1
+		if nextTime ~= nil then
+			if now < nextTime then return false end
+			-- Hard floor on the number of invocations: in game the time based
+			-- check alone let the ability/item usage gate open ~4x more often
+			-- than the configured interval (6.4/s instead of 1.7/s), which the
+			-- call counts prove but no clock anomaly explains. The count is
+			-- exact, so it is used as a second, independent limit.
+			if nCalls < nMinCalls then return false end
 		end
+		nCalls = 0
 		nextTime = now + step - phase
 		phase = 0
 		return true

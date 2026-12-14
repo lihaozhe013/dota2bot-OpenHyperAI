@@ -25,7 +25,7 @@ local function GetDesireRaw()
 	return res
 end
 
-GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval)
+GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval, 'des_secret_shop')
 function GetDesireHelper()
 
 	-- 如果在打高地 就别撤退去干别的
@@ -117,7 +117,7 @@ local function ThinkRaw()
 	
 end
 
-Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)
+Think = Perf.Think(ThinkRaw, Perf.ThinkInterval, 'thk_secret_shop')
 
 --这些是AI会主动走到商店出售的物品
 function X.HaveItemToSell()

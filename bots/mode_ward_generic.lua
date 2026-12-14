@@ -43,7 +43,7 @@ local function GetDesireRaw()
 	return RemapValClamped(J.GetHP(bot) * res, 0, 1, BOT_MODE_DESIRE_NONE, res)
 end
 
-GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval)
+GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval, 'des_ward')
 function GetDesireHelper()
     if not X.IsSuitableToWard() then
         return BOT_MODE_DESIRE_NONE
@@ -166,7 +166,7 @@ local function ThinkRaw()
 	end
 end
 
-Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)
+Think = Perf.Think(ThinkRaw, Perf.ThinkInterval, 'thk_ward')
 
 function X.IsSuitableToWard()
 	local nEnemyHeroes = bot:GetNearbyHeroes(1200, true, BOT_MODE_NONE)

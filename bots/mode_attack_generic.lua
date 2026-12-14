@@ -17,8 +17,8 @@ end
 if local_mode_attack_generic ~= nil then
 	local function GetDesireRaw() return local_mode_attack_generic.GetDesire() end
 	local function ThinkRaw() return local_mode_attack_generic.Think() end
-	GetDesire = Perf.Desire(GetDesireRaw, Perf.DesireInterval)
-	Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)
+	GetDesire = Perf.Desire(GetDesireRaw, Perf.DesireInterval, 'des_attack')
+	Think = Perf.Think(ThinkRaw, Perf.ThinkInterval, 'thk_attack')
 	function OnStart() return local_mode_attack_generic.OnStart() end
 	function OnEnd() return local_mode_attack_generic.OnEnd() end
 end

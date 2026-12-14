@@ -34,7 +34,7 @@ local function GetDesireRaw()
 	return res
 end
 
-GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval)
+GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval, 'des_outpost')
 function GetDesireHelper()
 	if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return BOT_MODE_DESIRE_NONE end
 
@@ -135,7 +135,7 @@ local function ThinkRaw()
 	end
 end
 
-Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)
+Think = Perf.Think(ThinkRaw, Perf.ThinkInterval, 'thk_outpost')
 
 function GetClosestOutpost()
 	local closest = nil

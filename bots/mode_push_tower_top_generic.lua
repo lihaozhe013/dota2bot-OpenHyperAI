@@ -12,5 +12,5 @@ local function GetDesireRaw()
 end
 local function ThinkRaw() Push.PushThink(bot, LANE_TOP) end
 
-GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval)
-Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)
+GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval, 'des_push_tower_top')
+Think = Perf.Think(ThinkRaw, Perf.ThinkInterval, 'thk_push_tower_top')

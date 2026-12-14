@@ -123,7 +123,7 @@ local function GetDesireRaw()
 	return 0.01
 end
 
-GetDesire = Perf.Desire(GetDesireRaw, 0.40)
+GetDesire = Perf.Desire(GetDesireRaw, 1.00, 'des_laning')
 
 function GetFurthestEnemyAttackRange(enemyList)
 	local attackRange = 0
@@ -218,7 +218,7 @@ if local_mode_laning_generic or (J.GetPosition(bot) == 1 and J.IsPosxHuman(5)) t
 		bot:Action_MoveToLocation(target_loc + RandomVector(50))
 	end
 
-	Think = Perf.Think(ThinkRaw, 0.10)
+	Think = Perf.Think(ThinkRaw, 0.40, 'thk_laning')
 end
 
 

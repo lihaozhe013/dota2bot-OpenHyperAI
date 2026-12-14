@@ -28,7 +28,7 @@ local function GetDesireRaw()
 	return res
 end
 
-GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval)
+GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval, 'des_roshan')
 function GetDesireHelper()
 	if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return BOT_MODE_DESIRE_NONE end
     if Roshan == nil then

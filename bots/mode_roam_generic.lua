@@ -59,7 +59,7 @@ local function GetDesireRaw()
 	return res
 end
 
-GetDesire = Perf.Desire(GetDesireRaw, Perf.DesireInterval)
+GetDesire = Perf.Desire(GetDesireRaw, Perf.DesireInterval, 'des_roam')
 function GetDesireHelper()
 	botName = bot:GetUnitName()
 	if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then return BOT_MODE_DESIRE_NONE end
@@ -153,7 +153,7 @@ local function ThinkRaw()
 	ThinkActualGankingInLanes()
 end
 
-Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)
+Think = Perf.Think(ThinkRaw, Perf.ThinkInterval, 'thk_roam')
 
 function ThinkIndividualRoaming()
 	if tangoDesire and tangoDesire > 0 and tangoTarget then

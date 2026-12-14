@@ -57,14 +57,14 @@ disable.
 
 | Knob | Value | Upstream | Applies to |
 |---|---|---|---|
-| `Perf.DesireInterval` | 0.50 s | every tick | farm, roam, laning (0.40), team roam, assemble |
-| `Perf.SlowDesireInterval` | 0.90 s | every tick | push, defend, side/secret shop, roshan, rune, ward, outpost |
-| `Perf.ThinkInterval` | 0.25 s | every tick | active mode `Think()` |
+| `Perf.DesireInterval` | 1.00 s | every tick | farm, roam, team roam, assemble, attack |
+| `Perf.SlowDesireInterval` | 2.50 s | every tick | push, defend, side/secret shop, roshan, rune, ward, outpost |
+| `Perf.ThinkInterval` | 0.50 s | every tick | mode `Think()` bodies |
 | laning `Think` | 0.10 s | every tick | last-hit / deny timing |
 | retreat desire | 0.30 s | every tick | kept fastest, survival matters |
-| `Perf.AbilityUsageInterval` | 0.60 s | 0.20 s | `AbilityUsageThink`, `ItemUsageThink` (hard floor, ignores `ThinkLess`) |
-| `Perf.PurchaseInterval` | 1.00 s | every tick | `ItemPurchaseThink` |
-| `Perf.CourierInterval` | 2.00 s | 0.50 s | `CourierUsageThink` |
+| `Perf.AbilityUsageInterval` | 1.20 s | 0.20 s | `AbilityUsageThink`, `ItemUsageThink` (closure gate with a call-count floor, ignores `ThinkLess`) |
+| `Perf.PurchaseInterval` | 2.00 s | every tick | `ItemPurchaseThink` |
+| `Perf.CourierInterval` | 3.00 s | 0.50 s | `CourierUsageThink` |
 | `Perf.LevelUpInterval` | 2.00 s | 1.00 s | `AbilityLevelUpThink` |
 | `Perf.MinionThinkInterval` | 2.50 s | 0.30 s | only used if minion AI is enabled |
 | `Perf.IntervalScale` | 1 | - | multiplies every interval above; 3-5 is the diagnostic preset used in [PERF_MEASURE.md](PERF_MEASURE.md) |
@@ -112,7 +112,7 @@ the base shop does not sell. They are only throttled.
 | File | Change |
 |---|---|
 | `item_purchase_generic.lua` | `ItemPurchaseThink` runs at 1 Hz through `Perf.Gate(Perf.PurchaseInterval)` instead of every tick. |
-| `ability_item_usage_generic.lua` | `AbilityUsageThink` / `ItemUsageThink` interval is `frameProcessTime * (1 + ThinkLess)` with a hard floor of `Perf.AbilityUsageInterval` (0.60 s). `CourierUsageThink` 0.5 s → 2 s. `AbilityLevelUpThink` 1 s → 2 s. |
+| `ability_item_usage_generic.lua` | `AbilityUsageThink` / `ItemUsageThink` are limited by a closure gate (`Perf.Gate`) that combines a time check with a hard call-count floor, because the engine invokes both callbacks once per client frame (measured: 120/s) and the time check alone let them through 6.4 times per second instead of 1.7. `CourierUsageThink` 0.5 s → 3 s. `AbilityLevelUpThink` 1 s → 2 s. |
 
 ---
 
@@ -209,10 +209,11 @@ These were pre-existing defects that produced runtime errors or dead code:
 Everything is in `bots/FunLib/perf.lua`. Order of impact when frames are still
 low:
 
-1. `Perf.DesireInterval` 0.50 → 0.80, `Perf.SlowDesireInterval` 0.90 → 1.20
-2. `Perf.ThinkInterval` 0.25 → 0.35
-3. `Perf.AbilityUsageInterval` 0.60 → 0.90 (bots cast noticeably late)
-4. `Perf.PurchaseInterval` 1.00 → 2.00
+1. `Perf.IntervalScale` 1 → 3 (scales every interval at once, see [PERF_MEASURE.md](PERF_MEASURE.md))
+2. `Perf.DesireInterval` 1.00 → 2.00, `Perf.SlowDesireInterval` 2.50 → 5.00
+3. `Perf.ThinkInterval` 0.50 → 1.00
+4. `Perf.AbilityUsageInterval` 1.20 → 2.00 (bots cast noticeably late)
+5. `Perf.PurchaseInterval` 2.00 → 4.00
 5. Reduce lobby size (e.g. 4v4). Engine-side bot simulation is a large part of
    local host cost and cannot be reduced from Lua.
 

@@ -12,5 +12,5 @@ local Perf = require( GetScriptDirectory()..'/FunLib/perf' )
 local function GetDesireRaw() return Defend.GetDefendDesire(bot, LANE_MID) end
 local function ThinkRaw() Defend.DefendThink(bot, LANE_MID) end
 
-GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval)
-Think = Perf.Think(ThinkRaw, Perf.ThinkInterval)
+GetDesire = Perf.Desire(GetDesireRaw, Perf.SlowDesireInterval, 'des_defend_tower_mid')
+Think = Perf.Think(ThinkRaw, Perf.ThinkInterval, 'thk_defend_tower_mid')
